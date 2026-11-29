@@ -43,15 +43,6 @@ All notable changes to this project are documented here, following [Semantic Ver
 - 语言过滤从「关键词命中即跳过」改为「区分强制要求与加分项」，减少误判。
 - 默认单批上限降至 25，间隔固定 4–7 秒随机。
 
-### 移除
-
-- 简历匹配打分（`resume_matcher` 只保留路径工具）。
-- 材料生成与文案撰写能力。
-- 全部大模型调用链，本版本改为纯规则解析加浏览器自动化实现。
-
-### 修复
-
-- 首次以新配置目录打开 BOSS 时出现 `403.html` 验证页导致的误判，扫码登录后恢复正常。
 
 ---
 
