@@ -9,6 +9,7 @@
   "salary_floor": 0,
   "exclude_companies": [],
   "exclude_keywords": [],
+  "degree_allow": [],
   "exclude_headhunter": false,
   "raw_text": ""
 }

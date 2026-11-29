@@ -3,6 +3,25 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。<br>
 All notable changes to this project are documented here, following [Semantic Versioning](https://semver.org/).
 
+## [2.0.1] — 2026-11-30
+
+### 修复
+
+- **公司定向采集现在会带上筛选参数。** 此前公司模式拼的搜索 URL 只带城市和关键词，学历、经验、工作类型一个都没传，搜「美团」返回的全是超市店员和 BD，技术岗被挤在几十页之后。现在筛选条件会拼进 URL，校招岗在源头就能命中（实测同一家公司从 132 行 0 个技术岗 → 255 行 26 个技术岗）。
+- **英文关键词改为词边界匹配。** 此前 `AI` 会命中 `Trainee`、`AIDD`，把管培生和抗体研究员当成 AI 岗。
+- **学历过滤补上「硕博」。** 学历字段写硕士、标题写「硕博」的岗位此前会漏过博士过滤。
+- **熔断判据重写。** 此前在页面正文里找「验证码」三个字，而 AI 安全类 JD 天天写这三个字，正常岗位被误判成风控。现在优先判 URL、标题和验证码容器，正文只匹配限流话术。
+- **排除短语污染身份解析。** 「排除日常实习」里的「实习」此前会让身份被误判成实习；现在先剔除排除短语再做身份识别，「实习/校招/社招」这类词也归到排除关键词而非排除公司。
+
+### 新增
+
+- 采集支持 `--experience`（在校生/应届生）、`--job-type`、`--salary`、`--scale`，与 `--degree` 一样拼进搜索 URL。
+- `profile.json` 新增 `degree_allow` 学历白名单：`intake.py` 能从「不要博士」「本科以上」这类说法里解析，`select.py` 按白名单过滤学历门槛。
+
+### 优化
+
+- 示例文案全部中性化（A 城 / B 城 / X 语言），出厂状态与「不预设任何偏好」的定位完全一致。
+
 ## [2.0.0] — 2026-11-29
 
 通用空白版。**不兼容 1.x 的配置文件**，`profile.json` 需要重新采集。
@@ -42,4 +61,5 @@ All notable changes to this project are documented here, following [Semantic Ver
 
 ---
 
+[2.0.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.0.1
 [2.0.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.0.0

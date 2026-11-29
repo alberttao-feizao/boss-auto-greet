@@ -14,7 +14,7 @@
 
 用法:
     python scripts/crawl.py               # 按配置抓
-    python scripts/crawl.py --companies 字节跳动,美团 --cities 深圳
+    python scripts/crawl.py --companies 公司A,公司B --cities A城
     python scripts/crawl.py --keywords "AI应用开发,AI Agent"
 """
 
@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import env  # noqa: E402
 
 
-def build_argv(cfg, companies, keywords, cities, count, detail):
+def build_argv(cfg, companies, keywords, cities, count, detail, degrees=None, extra=None):
     if companies:
         mode, terms = 'company', companies
     elif keywords:
@@ -41,6 +41,11 @@ def build_argv(cfg, companies, keywords, cities, count, detail):
             '-y']
     if detail:
         argv.append('-d')
+    if degrees:
+        argv += ['-deg', ','.join(degrees)]
+    for flag, vals in (extra or {}).items():
+        if vals:
+            argv += [flag, ','.join(vals)]
     return argv, mode
 
 
@@ -51,6 +56,11 @@ def main():
     ap.add_argument('--cities', help='逗号分隔，覆盖配置')
     ap.add_argument('--count', type=int, help='每个公司每城最多抓多少')
     ap.add_argument('--detail', action='store_true', help='同时抓 JD 详情（慢很多）')
+    ap.add_argument('--degree', help='学历筛选，如 "本科,硕士"。默认取画像里的 degree_allow')
+    ap.add_argument('--experience', help='经验筛选，如 "在校生,应届生"（=校招）')
+    ap.add_argument('--job-type', help='工作类型：全职 / 实习 / 兼职')
+    ap.add_argument('--salary', help='薪资区间，如 "20-50K"')
+    ap.add_argument('--scale', help='公司规模，如 "1000-9999人"')
     args = ap.parse_args()
 
     profile = env.require_profile()
@@ -63,6 +73,11 @@ def main():
     keywords = (args.keywords.split(',') if args.keywords
                 else env.expand_directions(profile.get('directions') or []))
     cities = (args.cities.split(',') if args.cities else profile.get('cities')) or []
+    if args.degree:
+        degrees = [d.strip() for d in args.degree.split(',') if d.strip()]
+    else:
+        # 画像里的学历白名单直接变成搜索条件，在源头过滤掉基层岗位
+        degrees = [d for d in (profile.get('degree_allow') or []) if d != '学历不限']
     count = args.count or cfg['max_per_company_city']
     detail = args.detail or cfg['detail']
 
@@ -73,9 +88,19 @@ def main():
     if not cities:
         cities = list(env.CITY_FALLBACK)
         print('[提示] 没设置城市，按主要城市逐个跑：%s' % '、'.join(cities), flush=True)
-        print('       想收窄: python scripts/intake.py --set cities=深圳,上海', flush=True)
+        print('       想收窄: python scripts/intake.py --set cities=A城,B城', flush=True)
 
-    built = build_argv(cfg, companies, keywords, cities, count, detail)
+    extra = {}
+    if args.experience:
+        extra['-e'] = [x.strip() for x in args.experience.split(',') if x.strip()]
+    if args.job_type:
+        extra['-j'] = [x.strip() for x in args.job_type.split(',') if x.strip()]
+    if args.salary:
+        extra['-s'] = [x.strip() for x in args.salary.split(',') if x.strip()]
+    if args.scale:
+        extra['--scale'] = [x.strip() for x in args.scale.split(',') if x.strip()]
+
+    built = build_argv(cfg, companies, keywords, cities, count, detail, degrees, extra)
     if not built:
         print('[ERROR] 既没有指定公司，也没有岗位方向，无法抓取。', flush=True)
         print('  两条路任选一条：', flush=True)
@@ -90,6 +115,9 @@ def main():
     print('城市  : %s' % ','.join(cities), flush=True)
     print('上限  : 每项每城 %d 条' % count, flush=True)
     print('详情  : %s' % ('是' if detail else '否'), flush=True)
+    print('学历  : %s' % ('/'.join(degrees) if degrees else '不限'), flush=True)
+    if extra:
+        print('附加  : %s' % ' '.join('%s=%s' % (k, '/'.join(v)) for k, v in extra.items()), flush=True)
     print('预计  : 约 %d 分钟' % max(2, len(cities) * len(companies or keywords) // 3), flush=True)
 
     sys.argv = argv

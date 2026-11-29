@@ -32,8 +32,17 @@ XPATH_POPUP_CLOSE = "//i[@class='icon-close']"
 BOOT_ANCHOR = "//div[@class='btn-container']//a[@class='btn btn-startchat']"
 
 RISK_PAT = re.compile(
-    r'安全验证|验证码|操作频繁|异常访问|访问受限|请完成验证|滑块'
-    r'|沟通次数|达到上限|今日.*上限|次数已用完'
+    r'操作频繁|访问受限|异常访问|请完成验证'
+    r'|沟通次数.{0,8}(上限|已达|用完)|今日.{0,6}次数|次数已用完'
+)
+
+# 风控页特征：URL / 标题 / 验证码容器。JD 正文里出现「验证码」不算 ——
+# AI 安全类岗位天天写验证码，按正文匹配会大面积误报。
+RISK_URL = re.compile(r'captcha|geetest|verify|safe[_-]?check|passport/zp/403', re.I)
+RISK_TITLE = re.compile(r'安全验证|人机验证|验证码|滑动验证')
+RISK_SELECTORS = (
+    'css:#captcha', 'css:[class*="geetest"]', 'css:[class*="nc_container"]',
+    'css:[class*="verify-wrap"]', 'css:[class*="captcha"]',
 )
 
 # ==================== 基础操作 ====================
@@ -79,10 +88,30 @@ def button_text(dp):
 
 
 def page_risky(dp):
-    """页面是否出现风控提示（验证码/限流/额度用尽）。"""
+    """页面是否被风控拦住（验证码 / 限流 / 额度用尽）。
+
+    判据按可靠性排序：URL 与标题 → 验证码容器 → 正文里的限流话术。
+    不看 JD 里是否出现「验证码」这三个字 —— 安全类岗位的 JD 会大量提到它。
+    """
+    try:
+        url = dp.url or ''
+        title = dp.title or ''
+    except Exception:
+        return False
+
+    if RISK_URL.search(url) or RISK_TITLE.search(title):
+        return True
+
+    for sel in RISK_SELECTORS:
+        try:
+            if dp.ele(sel, timeout=0.4):
+                return True
+        except Exception:
+            continue
+
     try:
         body = dp.ele('tag:body', timeout=2)
-        text = (body.text if body else '')[:1500]
+        text = (body.text if body else '')[:1200]
     except Exception:
         return False
     return bool(RISK_PAT.search(text or ''))
@@ -113,7 +142,7 @@ def read_jd(dp):
     return ''
 
 
-def lang_blocked(jd, allowed=('Python',)):
+def lang_blocked(jd, allowed=()):
     """JD 是否强制要求 allowed 之外的语言。
 
     判据逐句扫描：
@@ -123,7 +152,7 @@ def lang_blocked(jd, allowed=('Python',)):
 
     Returns: 命中的原句片段，或 None。
     """
-    if not jd:
+    if not jd or not allowed:
         return None
 
     allow_pat = '|'.join(re.escape(a) for a in allowed) if allowed else ''

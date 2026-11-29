@@ -60,6 +60,7 @@ PROFILE_DEFAULTS = {
     "salary_floor": 0,           # 正式岗月薪下限（元），0 = 不限
     "exclude_companies": [],
     "exclude_keywords": [],
+    "degree_allow": [],          # 允许的学历要求，空 = 不限
     "exclude_headhunter": False,  # 默认不排除，由用户决定
     "raw_text": "",
 }

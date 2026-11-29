@@ -48,10 +48,10 @@ GUIDE = """
   4. 技术栈 会哪些语言？（决定哪些岗位会被跳过；不限就说「都可以」）
   5. 底线   实习日薪多少以上、正式岗月薪多少以上、不投哪些公司或类型？
 
-三个例子，照着改就行：
+三个例子，把「A 城 / B 城 / X 语言」换成你自己的就行：
 
-  「我是 2027 届，校招为主，在深圳和上海找 AI 应用开发或后端，只会 Python，实习 350 一天以上」
-  「3 年经验走社招，只看杭州，Java 后端，月薪 25K 以上，不要猎头代招的」
+  「我是 20XX 届，校招为主，想在 A 城和 B 城找工作，方向是 XX 开发，只会 X 语言」
+  「N 年经验走社招，只看 C 城，X 语言后端，月薪 XX K 以上，不要猎头代招的」
   「都可以，先看看有什么」
 
 把这句话原样交给我：
@@ -63,7 +63,9 @@ GUIDE = """
 def parse_text(text):
     """规则解析自然语言，返回 (profile 片段, 未识别项列表)。"""
     t = (text or '').strip()
-    low = t.lower()
+    # 先剔除「不要X / 排除X」这类短语：否则「排除日常实习」会让身份被判成实习
+    t_clean = re.sub(r'(?:不投|不要|不看|排除|去掉|除了)\s*[^\s，。；、,;]{2,10}', ' ', t)
+    low = t_clean.lower()
     got = {}
     unknown = []
     says_any = bool(ANY_HINT.search(t))
@@ -105,7 +107,7 @@ def parse_text(text):
         got['cities'] = list(env.CITY_FALLBACK)
         print('[提示] 你说不挑城市，但 BOSS 搜索必须带城市，'
               '已按主要城市逐个跑：%s' % '、'.join(env.CITY_FALLBACK), flush=True)
-        print('       想收窄就用 --set cities=深圳,上海', flush=True)
+        print('       想收窄就用 --set cities=A城,B城', flush=True)
     else:
         unknown.append('城市：没说在哪些城市找')
 
@@ -142,13 +144,20 @@ def parse_text(text):
     if m:
         got['salary_floor'] = int(float(m.group(1)) * 1000)
 
+    # ── 学历门槛
+    if re.search(r'博士.{0,8}(不行|不要|排除|不接受|不考虑)|(不要|排除).{0,4}博士', t):
+        got['degree_allow'] = ['本科', '硕士', '学历不限']
+    elif re.search(r'本科\s*及?以上|本科就行|本科就可以', t):
+        got['degree_allow'] = ['本科', '硕士', '学历不限']
+
     # ── 排除项
     ex_companies, ex_keywords = [], []
     for m in re.finditer(r'(?:不投|不要|不看|排除|去掉|除了)\s*([^\s，。；、,;]{2,10})', t):
         word = re.sub(r'(的|岗位|职位|公司|工作)$', '', m.group(1).strip())
         if any(k in word for k in ('猎头', '代招')):
             got['exclude_headhunter'] = True
-        elif any(k in word for k in ('外包', '驻场', '出差', '兼职', '派遣')):
+        elif any(k in word for k in ('实习', '校招', '社招', '外包', '驻场',
+                                      '出差', '兼职', '派遣')):
             if word not in ex_keywords:
                 ex_keywords.append(word)
         elif word in ('校招', '实习', '社招'):
@@ -185,6 +194,7 @@ def show(profile):
         ('语言', '、'.join(profile.get('languages') or []) or '不限'),
         ('实习日薪', '%s 元/天以上' % profile.get('intern_min_daily') if profile.get('intern_min_daily') else '不限'),
         ('正式岗月薪', '%sK 以上' % (profile.get('salary_floor') // 1000) if profile.get('salary_floor') else '不限'),
+        ('学历门槛', '、'.join(profile.get('degree_allow') or []) or '不限'),
         ('排除公司', '、'.join(profile.get('exclude_companies') or []) or '无'),
         ('排除关键词', '、'.join(profile.get('exclude_keywords') or []) or '无'),
         ('排除猎头', '是' if profile.get('exclude_headhunter') else '否'),
@@ -263,7 +273,7 @@ def main():
 
     if unknown:
         hints = {'身份': 'status=campus 或 social',
-                 '城市': 'cities=深圳,上海',
+                 '城市': 'cities=A城,B城',
                  '方向': 'directions=AI应用开发,后端开发'}
         print('\n还需要你补充（这些没解析出来）：', flush=True)
         for u in unknown:
@@ -274,7 +284,7 @@ def main():
 
     if not profile.get('cities'):
         print('\n[!] 城市为空 —— BOSS 按城市搜索，必须至少给一个，或说「都可以」。', flush=True)
-        print('    python scripts/intake.py --set cities=深圳', flush=True)
+        print('    python scripts/intake.py --set cities=A城', flush=True)
         return 1
 
     if not profile.get('directions'):

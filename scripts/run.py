@@ -12,7 +12,7 @@
 任何一步失败都会停下，不带着坏状态往下走。
 
 用法:
-    python scripts/run.py --intake "我是2027届，在深圳和上海找后端开发，只会Python"
+    python scripts/run.py --intake "我是20XX届，想在A城找XX开发，只会X语言"
     python scripts/run.py                 # 已有画像：登录→抓→筛→发
     python scripts/run.py --skip-crawl    # 已有数据，只重新筛选并发送
     python scripts/run.py --dry-run       # 只到筛选为止，不发送
@@ -54,7 +54,7 @@ def main():
     elif env.load_profile() is None:
         env.hr('还没有求职画像')
         print('先跑一次需求采集，用一句大白话说明你要找什么工作：', flush=True)
-        print('  python scripts/run.py --intake "我是2027届，在深圳和上海找后端开发，只会Python"', flush=True)
+        print('  python scripts/run.py --intake "我是20XX届，想在A城找XX开发，只会X语言"', flush=True)
         print('\n不确定怎么说？看引导和示例：', flush=True)
         print('  python scripts/intake.py', flush=True)
         return 1

@@ -47,7 +47,7 @@ def company_output_path(company, city):
 
 
 def crawl_company_jobs(dp, company, city_code, file_path, count_limit, existing_links,
-                       run_seen=None):
+                       run_seen=None, filter_query=''):
     """
     按公司全名搜索 + 翻页，直接采用 BOSS 搜索结果作为该公司的在招岗。
 
@@ -60,14 +60,17 @@ def crawl_company_jobs(dp, company, city_code, file_path, count_limit, existing_
     """
     init_csv_file(file_path)
     encoded = urllib.parse.quote(company)
-    url = 'https://www.zhipin.com/web/geek/jobs?city=%s&query=%s' % (city_code, encoded)
+    # filter_query 形如 '&experience=108,102&degree=203,204&jobType=1901'
+    # 不拼进去的话，公司定向会抓回大量基层岗/社招岗，把技术岗挤出翻页上限
+    url = 'https://www.zhipin.com/web/geek/jobs?city=%s&query=%s%s' % (
+        city_code, encoded, filter_query or '')
 
     print('  访问: %s' % url)
     return _crawl_paginated(dp, url, file_path, count_limit, existing_links, run_seen)
 
 
 def crawl_company(dp, company, city_name, city_code, count_limit, with_detail,
-                  detail_existing_links=None):
+                  detail_existing_links=None, filter_query=''):
     """
     单个 公司×城市 的完整采集：搜索过滤翻页 →（可选）详情回填。
 
@@ -76,7 +79,7 @@ def crawl_company(dp, company, city_name, city_code, count_limit, with_detail,
     file_path = company_output_path(company, city_name)
     existing_links = load_existing_links(file_path)
     stats = crawl_company_jobs(dp, company, city_code, file_path, count_limit,
-                               existing_links)
+                               existing_links, filter_query=filter_query)
 
     if with_detail and stats[1] > 0:   # stats[1] = written
         from .crawler import crawl_job_details

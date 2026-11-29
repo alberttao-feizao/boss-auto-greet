@@ -49,6 +49,17 @@ def salary_low(text):
     return float(m.group(1)) if m else 0
 
 
+def _kw_pattern(keywords):
+    """构造标题匹配正则：纯英文关键词加词边界，避免 AI 命中 Trainee/AIDD。"""
+    parts = []
+    for k in keywords:
+        if re.fullmatch(r'[A-Za-z0-9+#.]+', k):
+            parts.append(r'(?<![A-Za-z0-9])' + re.escape(k) + r'(?![A-Za-z0-9])')
+        else:
+            parts.append(re.escape(k))
+    return re.compile('|'.join(parts), re.I)
+
+
 def load_rows():
     rows = []
     for p in sorted(glob.glob(os.path.join(env.POST_DATA, '**', '*.csv'), recursive=True)):
@@ -91,7 +102,7 @@ def main():
     sent = load_sent()
     cities = set(profile['cities'] or [])
     include_kw = env.expand_directions(profile['directions'])
-    inc = re.compile('|'.join(re.escape(k) for k in include_kw), re.I) if include_kw else None
+    inc = _kw_pattern(include_kw) if include_kw else None
     excl_kw = list(cfg.get('title_exclude_extra') or []) + list(profile.get('exclude_keywords') or [])
     # 方向自带的关键词不该被排除词误伤：用户说要算法岗时，「算法」就不再是排除项
     inc_set = {k.lower() for k in include_kw}
@@ -101,6 +112,8 @@ def main():
 
     # job_types 为空 = 不限制，不能当成空集合（否则一个岗位都进不来）
     want = set(env.effective_job_types(profile))
+    degree_allow = set(profile.get('degree_allow') or [])
+    no_phd = ('博士' not in degree_allow) and bool(degree_allow)
     min_daily = profile['intern_min_daily'] or 0
     salary_floor = profile.get('salary_floor') or 0
 
@@ -120,6 +133,12 @@ def main():
         if inc and not inc.search(title):
             continue
         if exc and exc.search(title):
+            continue
+        # 学历门槛：只留白名单内的要求（空学历按「学历不限」处理）
+        deg = (r.get('学历') or '').strip() or '学历不限'
+        if degree_allow and deg not in degree_allow:
+            continue
+        if no_phd and re.search(r'博士|硕博', title):
             continue
         if any(c and c in company for c in ex_companies):
             continue

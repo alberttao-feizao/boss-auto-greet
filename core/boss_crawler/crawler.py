@@ -589,7 +589,8 @@ def execute_crawl_iteration(dp, positions, cities, is_custom, count_limit,
                 file_path = company_output_path(pos_name, city_name)
                 existing_links = load_existing_links(file_path)
                 more = crawl_company(dp, pos_name, city_name, city_code,
-                                     count_limit, with_detail, detail_existing_links)
+                                     count_limit, with_detail, detail_existing_links,
+                                     filter_query=filter_query)
                 for key in ('total', 'written', 'skipped', 'run_dups'):
                     total_stats[key] += more[key]
                 if with_detail and more['written'] > 0:
