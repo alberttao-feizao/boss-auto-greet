@@ -1,0 +1,11 @@
+{
+  "companies": [],
+  "max_per_company_city": 60,
+  "max_per_run": 25,
+  "delay_seconds": [
+    4,
+    7
+  ],
+  "detail": false,
+  "title_exclude_extra": []
+}

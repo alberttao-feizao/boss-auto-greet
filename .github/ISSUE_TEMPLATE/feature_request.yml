@@ -1,0 +1,50 @@
+name: 建议 / Suggestion
+description: 想加个筛选条件、换个抓取策略，或者觉得哪一步设计得不对
+title: "[idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个项目有一条不太会让步的底线：**每一发投递都必须是你自己愿意发的**。
+        所以「提高并发」「去掉确认步骤」「批量多账号」这类提议不会被接受——它不是没想到，是刻意不做。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的实际问题 / The real problem
+      description: 先说清楚痛点，再说你想要的解法。有时候痛点有别的解。
+      placeholder: 我筛出来的岗位里有一半是外包，每次都要手动划掉……
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望怎么做 / Proposed solution
+    validations:
+      required: true
+
+  - type: dropdown
+    id: layer
+    attributes:
+      label: 属于哪一层 / Which layer
+      options:
+        - profile.json（求职条件）
+        - config.json（技术参数）
+        - 抓取引擎 core/boss_crawler/
+        - 交互层 core/boss_ui.py
+        - 流程脚本 scripts/
+        - 文档
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: guardrails
+    attributes:
+      label: 底线检查 / Guardrail check
+      options:
+        - label: 这个改动不会让「发送前确认清单」这一步被跳过
+          required: true
+        - label: 这个改动不会提高发送频率、放宽单批上限，或绕过熔断
+          required: true

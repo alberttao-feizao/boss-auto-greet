@@ -1,0 +1,108 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
+#
+# boss-auto-greet — BOSS 直聘自动打招呼投递
+# Author   : alberttao <1368396387@qq.com>
+# Created  : 2026-11-29
+# License  : MIT
+"""按 config.json 抓岗位，落盘到 assets/post_data/company/ 或 custom/。
+
+两种模式（自动选择）：
+  · companies 非空 → 公司定向：把这些公司在目标城市的在招岗全抓下来
+  · companies 为空、keywords 非空 → 关键词搜索
+
+用法:
+    python scripts/crawl.py               # 按配置抓
+    python scripts/crawl.py --companies 字节跳动,美团 --cities 深圳
+    python scripts/crawl.py --keywords "AI应用开发,AI Agent"
+"""
+
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'core'))
+import env  # noqa: E402
+
+
+def build_argv(cfg, companies, keywords, cities, count, detail):
+    if companies:
+        mode, terms = 'company', companies
+    elif keywords:
+        mode, terms = 'custom', keywords
+    else:
+        return None
+
+    argv = ['crawl', '-m', mode,
+            '-p', ','.join(terms),
+            '-c', ','.join(cities),
+            '-n', str(count),
+            '-y']
+    if detail:
+        argv.append('-d')
+    return argv, mode
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--companies', help='逗号分隔，覆盖配置')
+    ap.add_argument('--keywords', help='逗号分隔，覆盖配置')
+    ap.add_argument('--cities', help='逗号分隔，覆盖配置')
+    ap.add_argument('--count', type=int, help='每个公司每城最多抓多少')
+    ap.add_argument('--detail', action='store_true', help='同时抓 JD 详情（慢很多）')
+    args = ap.parse_args()
+
+    profile = env.require_profile()
+    if profile is None:
+        return 1
+    cfg = env.load_config()
+
+    companies = (args.companies.split(',') if args.companies else cfg['companies']) or []
+    # 关键词默认由求职画像里的「方向」展开，例如 AI应用开发 → AI/大模型/Agent/应用开发
+    keywords = (args.keywords.split(',') if args.keywords
+                else env.expand_directions(profile.get('directions') or []))
+    cities = (args.cities.split(',') if args.cities else profile.get('cities')) or []
+    count = args.count or cfg['max_per_company_city']
+    detail = args.detail or cfg['detail']
+
+    companies = [c.strip() for c in companies if c and c.strip()]
+    keywords = [k.strip() for k in keywords if k and k.strip()]
+    cities = [c.strip() for c in cities if c and c.strip()]
+
+    if not cities:
+        cities = list(env.CITY_FALLBACK)
+        print('[提示] 没设置城市，按主要城市逐个跑：%s' % '、'.join(cities), flush=True)
+        print('       想收窄: python scripts/intake.py --set cities=深圳,上海', flush=True)
+
+    built = build_argv(cfg, companies, keywords, cities, count, detail)
+    if not built:
+        print('[ERROR] 既没有指定公司，也没有岗位方向，无法抓取。', flush=True)
+        print('  两条路任选一条：', flush=True)
+        print('    1) 给方向（推荐）: python scripts/intake.py --set directions=后端开发,AI应用开发', flush=True)
+        print('    2) 指定公司      : python scripts/crawl.py --companies "字节跳动,美团"', flush=True)
+        return 2
+    argv, mode = built
+
+    env.hr('开始抓岗位')
+    print('模式  : %s' % ('公司定向' if mode == 'company' else '关键词搜索'), flush=True)
+    print('目标  : %s' % ','.join(companies or keywords), flush=True)
+    print('城市  : %s' % ','.join(cities), flush=True)
+    print('上限  : 每项每城 %d 条' % count, flush=True)
+    print('详情  : %s' % ('是' if detail else '否'), flush=True)
+    print('预计  : 约 %d 分钟' % max(2, len(cities) * len(companies or keywords) // 3), flush=True)
+
+    sys.argv = argv
+    from boss_crawler import main as crawl_main
+
+    try:
+        crawl_main()
+    except SystemExit as exc:
+        code = exc.code or 0
+        print('[DONE] 抓取结束，退出码 %s' % code, flush=True)
+        return int(code) if isinstance(code, int) else 0
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

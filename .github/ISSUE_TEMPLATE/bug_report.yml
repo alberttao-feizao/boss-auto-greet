@@ -1,0 +1,72 @@
+name: 出问题了 / Something broke
+description: 脚本报错、抓到 0 条、按钮点不动、或者投递结果不对
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **提交前请确认三件事：**
+
+        1. 不要粘贴 `profile.json` 的原文，也不要附 `assets/chrome_user_data/` 里的任何文件
+        2. 截图请把姓名、手机号、邮箱打码
+        3. 先翻一眼 [SKILL.md 的常见问题表](https://github.com/alberttao-feizao/boss-auto-greet/blob/main/SKILL.md#常见问题)
+
+  - type: dropdown
+    id: step
+    attributes:
+      label: 哪一步出的问题 / Which step
+      options:
+        - intake.py（采集条件）
+        - login.py（扫码登录）
+        - crawl.py（抓岗位）
+        - select.py（筛选）
+        - greet.py（打招呼）
+        - run.py（一键流程）
+        - 装不上 / 依赖报错
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 期望发生什么，实际发生了什么
+      placeholder: 期望筛出 20 条左右，实际 select.py 输出 0 条，日志是这样……
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: 终端完整输出 / Full terminal output
+      description: 不要截断。退出码很重要（0 完成 / 1 有失败 / 2 异常 / 4 熔断）
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: profile
+    attributes:
+      label: 相关配置（脱敏后） / Relevant config, redacted
+      description: 只要 status、job_types、salary_floor 这类结构性字段，不要贴城市和排除公司以外的个人信息
+      placeholder: status=campus, job_types=[campus,intern], intern_min_daily=350, directions=[AI应用开发]
+    validations:
+      required: false
+
+  - type: input
+    id: env
+    attributes:
+      label: 环境 / Environment
+      description: 操作系统 + Python 版本 + 浏览器版本
+      placeholder: Windows 11 / Python 3.12.4 / Chrome 131
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认 / Confirmation
+      options:
+        - label: 我没有在这个 issue 里包含 Cookie、登录会话、真实简历或联系方式
+          required: true

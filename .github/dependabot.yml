@@ -1,0 +1,19 @@
+version: 2
+
+# 只自动跟进 GitHub Actions 的版本。
+#
+# requirements.txt 里的 pip 依赖是整套实测过的固定版本：DrissionPage 对
+# filelock、urllib3、requests 这类底层库的版本很敏感，自动升级有静默弄坏
+# 抓取的风险，且 CI 只做语法检查、跑不到真实页面上，无法验证。
+# 所以 pip 依赖改为人工评估后手动升级，不走 Dependabot。
+
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"

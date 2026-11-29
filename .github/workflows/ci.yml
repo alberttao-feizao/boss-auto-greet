@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 语法检查与隐私校验 / Syntax & privacy check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: 编译所有源码 / Compile all sources
+        run: python -m compileall -q core scripts
+
+      - name: 确认脚本入口可被解析 / Entrypoints resolve
+        run: |
+          for f in scripts/*.py; do
+            python -c "import ast,sys; ast.parse(open(sys.argv[1],encoding='utf-8').read())" "$f"
+          done
+          echo "6 个脚本入口全部可解析"
+
+      - name: 拦截个人数据入库 / Guard against committed personal data
+        run: |
+          fail=0
+          tracked=$(git ls-files)
+          for f in profile.json assets/candidates.json assets/greet_log.jsonl; do
+            if printf '%s\n' "$tracked" | grep -qx "$f"; then
+              echo "::error file=$f::$f 是个人数据，不应提交进仓库"
+              fail=1
+            fi
+          done
+          if printf '%s\n' "$tracked" | grep -q '^assets/chrome_user_data/'; then
+            echo "::error::assets/chrome_user_data/ 是 BOSS 登录会话，绝不可提交"
+            fail=1
+          fi
+          if printf '%s\n' "$tracked" | grep -qE '^assets/post_data/.+'; then
+            echo "::error::assets/post_data/ 下是抓取结果，不应提交"
+            fail=1
+          fi
+          exit $fail
+
+      - name: 确认出厂画像不存在 / Blank slate intact
+        run: |
+          if [ -f profile.json ]; then
+            echo "::error::profile.json 存在。这是「通用空白版」，出厂不应携带任何人的求职画像"
+            exit 1
+          fi
+          echo "出厂状态正确：没有任何人的求职画像"
