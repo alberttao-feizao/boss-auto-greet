@@ -78,6 +78,20 @@
 | **把默认招呼语改好。**<br>工具发的就是你在 BOSS App 里配的那一条。发出去撤不回来，所以先在 App 里改成你自己想说的话。 | **Fix your default greeting.**<br>It sends exactly the one configured in the BOSS app. A sent greeting cannot be recalled, so change it there first. |
 | **想清楚不投哪些公司或类型。**<br>外包、代招、你面过的公司，提前说出来，它会直接跳过，省得你事后再手动划掉。 | **Decide what to exclude.**<br>Outsourcing, agency listings, companies you've already interviewed with — say so up front and it skips them for you. |
 
+## 请作者买块肥皂 / Buy me a bar of soap 🧼
+
+<div align="center">
+
+| 中文 | English |
+|:---|:---|
+| 作者的名字叫「肥皂」。<br>如果它帮你省下了一晚上手动点「立即沟通」的时间，或者某一条招呼刚好换来了你心仪的面试——<br>欢迎扫码请我买块肥皂。肥皂会被用来洗干净下一次 BOSS 改版后失效的选择器。 | The author goes by "Feizao" — literally *soap*.<br>If it saved you an evening of clicking 立即沟通 by hand, or one of those greetings turned into the interview you wanted,<br>feel free to buy me a bar of soap. It goes straight into scrubbing the selectors clean after BOSS's next redesign. |
+
+<img src="docs/donate-wechat.jpg" alt="微信赞赏 / WeChat Pay" width="260">
+
+<sub>祝你早日上岸。可能不是肥皂，但一定是真心感谢。 · <i>Good luck landing the offer. Maybe not soap, but definitely real thanks.</i></sub>
+
+</div>
+
 ---
 
 <p align="center">
