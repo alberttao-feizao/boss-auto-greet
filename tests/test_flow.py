@@ -7,7 +7,7 @@ import _setup  # noqa: F401
 import env
 
 intake = _setup.load_script('intake')
-select = _setup.load_script('select')
+select = _setup.load_script('shortlist')
 run = _setup.load_script('run')
 
 
@@ -65,6 +65,22 @@ class SelectTest(unittest.TestCase):
         self.assertEqual(select.salary_low('20-40K·15薪'), 20000)
         self.assertEqual(select.salary_low('350-450元/天'), 350)
         self.assertEqual(select.salary_low('面议'), 0)
+
+
+class ScriptNameTest(unittest.TestCase):
+
+    def test_no_script_shadows_stdlib_module(self):
+        """scripts/ 下的脚本名不能与标准库顶层模块重名。
+
+        `python scripts/run.py` 会把 scripts/ 放进 sys.path[0]，
+        一旦脚本名撞上 select / json / csv 这类标准库模块，
+        import subprocess 就会命中本地脚本，在 Linux / macOS 上直接报错。
+        """
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        scripts = os.listdir(os.path.join(_setup.ROOT, 'scripts'))
+        collisions = [n[:-3] for n in scripts if n.endswith('.py') and n[:-3] in stdlib]
+        self.assertEqual(collisions, [], '脚本名与标准库冲突: %s' % collisions)
 
 
 class PipelineTest(unittest.TestCase):

@@ -28,6 +28,7 @@ All notable changes to this project are documented here, following [Semantic Ver
 - 抓取写入本轮清单 `assets/last_crawl.json`，公司定向模式也参与本轮去重。
 - 显示分批计划、每批搜索词和本轮发出的招呼数量；支持 `--drop`（去掉清单里某几个）与 `--skip-batch`（放弃整批）。
 - 移除每次抓取结束后关于「权威要求增量刷新」的旧提示。
+- 筛选脚本从 `select.py` 改名为 `shortlist.py`。原名与 Python 标准库 `select` 重名，在 Linux / macOS 上会让 `import subprocess` 命中本仓库的脚本，导致流程直接报错。
 
 ## [2.0.1] — 2026-11-30
 

@@ -20,7 +20,7 @@ body:
         - intake.py（采集条件）
         - login.py（扫码登录）
         - crawl.py（抓岗位）
-        - select.py（筛选）
+        - shortlist.py（筛选）
         - greet.py（打招呼）
         - run.py（一键流程）
         - 装不上 / 依赖报错
@@ -32,7 +32,7 @@ body:
     attributes:
       label: 发生了什么 / What happened
       description: 期望发生什么，实际发生了什么
-      placeholder: 期望筛出 20 条左右，实际 select.py 输出 0 条，日志是这样……
+      placeholder: 期望筛出 20 条左右，实际 shortlist.py 输出 0 条，日志是这样……
     validations:
       required: true
 

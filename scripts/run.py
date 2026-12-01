@@ -140,7 +140,7 @@ def crawl_unit(u):
 
 
 def select_unit():
-    code = run('select.py')
+    code = run('shortlist.py')
     if code != 0:
         return code, []
     try:
@@ -201,7 +201,7 @@ def main():
 
     # ---- 离线模式：只用已有数据筛一次 ----
     if args.skip_crawl:
-        code = run('select.py', '--all')
+        code = run('shortlist.py', '--all')
         if code != 0 or args.dry_run:
             if args.dry_run:
                 print('\n[PREVIEW] 已停在筛选结果，未发送。', flush=True)

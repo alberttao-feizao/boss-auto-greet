@@ -19,9 +19,9 @@
 产出 assets/candidates.json，供 greet.py 消费。
 
 用法:
-    python scripts/select.py
-    python scripts/select.py --limit 10
-    python scripts/select.py --all          # 连同历史抓取的数据一起筛
+    python scripts/shortlist.py
+    python scripts/shortlist.py --limit 10
+    python scripts/shortlist.py --all       # 连同历史抓取的数据一起筛
 """
 
 import argparse

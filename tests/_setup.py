@@ -15,7 +15,7 @@ for sub in ('core', 'scripts'):
 
 
 def load_script(name):
-    """按文件路径加载 scripts/ 下的脚本（select.py 与标准库重名，不能直接 import）。"""
+    """按文件路径加载 scripts/ 下的脚本（按文件路径加载，避免脚本名与标准库模块重名时走错 import）。"""
     path = os.path.join(ROOT, 'scripts', name + '.py')
     spec = importlib.util.spec_from_file_location('script_' + name, path)
     mod = importlib.util.module_from_spec(spec)

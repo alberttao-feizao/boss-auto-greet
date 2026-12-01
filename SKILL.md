@@ -137,7 +137,7 @@ python scripts/run.py --max 10       # 每批最多发 10 个
 ```bash
 python scripts/login.py           # 首次扫码；会话持久化
 python scripts/crawl.py           # 按画像抓一批
-python scripts/select.py          # 按画像筛选，产出待投清单
+python scripts/shortlist.py       # 按画像筛选，产出待投清单
 python scripts/greet.py --dry-run # 演练
 python scripts/greet.py           # 真发
 ```
@@ -204,7 +204,7 @@ python scripts/greet.py           # 真发
 | 搜出来的词和我说的不一样 | 这是词库在拼修饰词，属正常。`intake.py --show` 能看完整规则；想完全自己定，用 `--set search_keywords=词A,词B` |
 | 筛出几百条 | 方向为空 → 让他至少给一个方向 |
 | 筛出 0 条 | 城市或方向太窄；或都投过了（看 `greet_log.jsonl`）；或标题规则太严 → 用 `scripts/roles.py --test` 试一下 |
-| 提示「最近一次抓取」但清单很旧 | `select.py` 默认只用本轮刚抓到的岗位；想连历史一起筛加 `--all` |
+| 提示「最近一次抓取」但清单很旧 | `shortlist.py` 默认只用本轮刚抓到的岗位；想连历史一起筛加 `--all` |
 | 被风控拦下之后那个岗位再也不出现 | 2.1.0 起只有 `sent` / `already` 算已处理，被拦下的会重新进入清单 |
 | 首次打开是 `403.html` 验证页 | 新配置目录的正常拦截，扫码登录后恢复 |
 | 按钮一直是「继续沟通」 | 这个 HR 之前聊过，跳过即可，不算失败 |
@@ -231,7 +231,7 @@ boss-auto-greet/
 │   ├── roles.py          查看与试用岗位词库
 │   ├── login.py          扫码登录
 │   ├── crawl.py          抓一批岗位
-│   ├── select.py         按画像筛选
+│   ├── shortlist.py      按画像筛选
 │   ├── greet.py          批量打招呼
 │   └── run.py            边爬边投的主流程
 ├── tests/                单元测试
@@ -244,7 +244,7 @@ boss-auto-greet/
     └── greet_log.jsonl   投递日志（断点续投依据）
 ```
 
-`greet_log.jsonl` 是断点续投的依据：`select.py` 和 `greet.py` 都会跳过已标记 `sent` / `already` 的链接，重复跑不会重复发。
+`greet_log.jsonl` 是断点续投的依据：`shortlist.py` 和 `greet.py` 都会跳过已标记 `sent` / `already` 的链接，重复跑不会重复发。
 
 ## 更新记录
 
@@ -270,6 +270,7 @@ boss-auto-greet/
 - 会话中途过期时直接退出并提示扫码，不再空等 5 分钟回车。
 - 每次抓取结束后关于「权威要求增量刷新」的旧提示已移除。
 - 抓取写入本轮清单 `assets/last_crawl.json`，供筛选判断哪些岗位刚刚还在线。
+- 筛选脚本从 `select.py` 改名为 `shortlist.py`。原名与 Python 标准库 `select` 重名，在 Linux / macOS 上会让 `import subprocess` 命中本仓库的脚本，导致流程报错。
 
 **2.0.1（2026-11-30）**
 

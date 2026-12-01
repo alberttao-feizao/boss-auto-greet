@@ -939,7 +939,7 @@ def run_crawl_cli(args):
 
 
 def _write_manifest(path, units, links):
-    """把本轮实际看到的岗位链接写盘，供 select.py 只筛这一批（它们刚刚还在线）。"""
+    """把本轮实际看到的岗位链接写盘，供 shortlist.py 只筛这一批（它们刚刚还在线）。"""
     if not path:
         return
     try:

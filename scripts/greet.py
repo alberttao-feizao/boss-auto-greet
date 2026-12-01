@@ -76,7 +76,7 @@ def main():
     if profile is None:
         return 2
     if not os.path.isfile(args.file):
-        print('[ERROR] 找不到 %s，先跑 scripts/select.py' % args.file, flush=True)
+        print('[ERROR] 找不到 %s，先跑 scripts/shortlist.py' % args.file, flush=True)
         return 2
 
     with open(args.file, encoding='utf-8') as f:
