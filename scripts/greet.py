@@ -19,7 +19,7 @@
     python scripts/greet.py --dry-run        # 演练：只看会投谁
     python scripts/greet.py                  # 真投
     python scripts/greet.py --max 10
-退出码: 0 完成 / 1 有失败 / 2 异常 / 4 触发熔断
+退出码: 0 完成 / 1 有失败 / 2 异常 / 3 需要重新登录 / 4 触发熔断
 """
 
 import argparse
@@ -39,8 +39,8 @@ from boss_ui import (  # noqa: E402
     button_text, close_popup, find_element, lang_blocked, page_risky, read_jd,
 )
 
-CAND_PATH = os.path.join(env.ASSETS, 'candidates.json')
-LOG_PATH = os.path.join(env.ASSETS, 'greet_log.jsonl')
+CAND_PATH = env.CAND_PATH
+LOG_PATH = env.LOG_PATH
 
 
 def log(entry):
@@ -49,16 +49,18 @@ def log(entry):
 
 
 def already_logged():
-    done = set()
-    if os.path.isfile(LOG_PATH):
-        for ln in open(LOG_PATH, encoding='utf-8'):
-            try:
-                r = json.loads(ln)
-            except Exception:
-                continue
-            if r.get('status') in ('sent', 'already'):
-                done.add(r.get('url'))
-    return done
+    return env.settled_links()
+
+
+def login_lost(dp):
+    """会话失效时 BOSS 会把详情页跳到登录页，或者右上角出现「登录/注册」。"""
+    try:
+        url = dp.url or ''
+        if '/web/user' in url:
+            return True
+        return bool(dp.ele('css:.header-login-btn', timeout=0.5))
+    except Exception:
+        return False
 
 
 def main():
@@ -114,6 +116,13 @@ def main():
             try:
                 dp.get(url)
                 time.sleep(3)
+
+                if login_lost(dp):
+                    print('  [LOGIN_NEEDED] 登录已失效，停止本批。请重新扫码: python scripts/login.py', flush=True)
+                    dp.quit()
+                    print('\n已处理 %d 个 ｜ 成功 %d ｜ 已沟通 %d ｜ 跳过 %d ｜ 失败 %d'
+                          % (i - 1, ok, already, skipped, failed), flush=True)
+                    return 3
 
                 if page_risky(dp):
                     print('  [BREAK] 命中验证码/限流/额度提示，立即停止本批', flush=True)
