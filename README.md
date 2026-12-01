@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="docs/banner.svg?v=4" alt="boss-auto-greet" width="900">
+  <img src="docs/banner.svg?v=5" alt="boss-auto-greet" width="900">
 </div>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.0.1-4F8CFF?style=flat-square" alt="Version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.1.0-4F8CFF?style=flat-square" alt="Version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EA043?style=flat-square" alt="License"></a>
   <a href="requirements.txt"><img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square" alt="Python"></a>
   <a href="https://github.com/alberttao-feizao/boss-auto-greet/actions/workflows/ci.yml"><img src="https://github.com/alberttao-feizao/boss-auto-greet/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -26,7 +26,8 @@
 
 | 中文 | English |
 |:---|:---|
-| **按条件抓岗位**<br>你说几个城市、几个方向，它就在这个范围里抓，一次把所有城市跑完。 | **Crawls to your conditions.**<br>Name your cities and role directions; it covers all of them in one pass. |
+| **爬完一批就投一批**<br>按「一个方向或一个公司 × 一个城市」分批，每批抓完立刻筛、立刻发，再接着抓下一批。第一封招呼几分钟内就能发出去。 | **Sends as it crawls.**<br>Work is split into batches of one role or company per city. Each batch is crawled, filtered and sent before the next one starts, so the first greeting goes out within minutes. |
+| **常用岗位内置搜索词**<br>产品经理、会计、后端开发、AI 应用开发等 29 个岗位都配好了搜索词和标题规则。细分方向会自动拼词：说「AI 产品经理」，它搜「AI 产品」。 | **Built-in role vocabulary.**<br>29 common roles come with search terms and title rules. Modifiers compose automatically: say "AI product manager" and it searches "AI product". |
 | **按你的底线筛**<br>薪资低于底线、JD 里点名要求你不会的语言、你不想投的公司和类型，都会被滤掉，不进清单。 | **Filters on your floors.**<br>Below your salary floor, JD explicitly requires a language you don't have, a company or keyword you excluded — filtered out before you ever see it. |
 | **发送前先给你看清单**<br>公司、职位、城市、薪资、类型列成一张表，你确认了它才开始点。 | **Shows you the shortlist first.**<br>Company, title, city, salary and job type in one table. Nothing gets clicked until you approve. |
 | **批量打招呼**<br>岗位之间随机等 4 到 7 秒，一批最多 25 个，节奏跟手动点差不多。 | **Sends in a human rhythm.**<br>A random 4–7 seconds between jobs, 25 per batch by default. |
@@ -60,16 +61,16 @@
 ### 接下来会发生什么 / What happens next
 
 <div align="center">
-  <img src="docs/workflow.svg?v=3" alt="使用流程：说条件 → 扫码登录 → 抓岗位 → 你确认 → 打招呼" width="900">
+  <img src="docs/workflow.svg?v=5" alt="使用流程：说条件 → 扫码登录 → 抓一批 → 你确认 → 发这一批 → 下一批" width="900">
 </div>
 
 | 中文 | English |
 |:---|:---|
 | **1. 它先问你五个问题**<br>身份（校招、社招还是实习，哪一届）、城市、方向、会哪些语言、薪资底线。没要求的说「都可以」。 | **1. It asks you five things**<br>Status (campus, experienced or intern, and which year), cities, role direction, languages you know, salary floor. Say "anything goes" for what you don't care about. |
-| **2. 让你扫码登录 BOSS**<br>扫一次就行。会话留在本地，以后再运行就不用扫了。 | **2. It asks you to scan the BOSS QR code**<br>Once. The session stays on your machine, so later runs skip this step. |
-| **3. 按你的条件抓岗位并筛选**<br>这一步通常要几分钟，取决于你选了几个城市和方向。 | **3. It crawls and filters**<br>A few minutes, depending on how many cities and directions you picked. |
-| **4. 把清单列给你看**<br>公司、职位、城市、薪资列成一张表，发送的开关始终在你手上。 | **4. It shows you the shortlist**<br>Company, title, city and salary in one table — and the send switch stays in your hand. |
-| **5. 一个一个点「立即沟通」**<br>用的是你在 BOSS 里设好的那条招呼语，原文发出。 | **5. It clicks 立即沟通 one by one**<br>Sending the exact greeting you set in BOSS, word for word. |
+| **2. 把搜索词念给你确认**<br>比如你说「AI 产品经理」，它会告诉你准备搜「AI 产品」、标题要含哪些词。规则不合意，当场就能改。 | **2. It reads the search plan back**<br>Say "AI product manager" and it tells you it will search "AI product" and which words a title must contain. Ask it to adjust anything before it starts. |
+| **3. 让你扫码登录 BOSS**<br>扫一次就行。会话留在本地，以后再运行就不用扫了。 | **3. It asks you to scan the BOSS QR code**<br>Once. The session stays on your machine, so later runs skip this step. |
+| **4. 抓一批、筛一批、把清单列给你看**<br>一个方向或一个公司、一个城市，就是一批。公司、职位、城市、薪资列成一张表。第一批会停下来等你点头；想每批都确认也可以。 | **4. It crawls, filters and shows one batch**<br>One role or company in one city is one batch, shown as a table of company, title, city and salary. The first batch waits for your approval; you can also ask to approve every batch. |
+| **5. 发出这一批，接着抓下一批**<br>用的是你在 BOSS 里设好的那条招呼语，原文发出。确认过第一批之后，后面的批次会自动接着来。 | **5. It sends that batch, then moves on**<br>Sending the exact greeting you set in BOSS, word for word. Once the first batch is approved, the rest continue automatically. |
 
 ### 第一次用之前，建议先做两件事 / Two things to do first
 

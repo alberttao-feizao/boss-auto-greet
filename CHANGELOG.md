@@ -3,6 +3,32 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。<br>
 All notable changes to this project are documented here, following [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] — 2026-12-01
+
+### 新增
+
+- **边爬边投。** 抓取按「一个方向或一个公司 × 一个城市」拆成批次，每批抓完立刻筛选、立刻投递，再抓下一批。第一封招呼几分钟内发出，不用等所有城市全部跑完。
+- **两种确认方式。** 自动模式（本轮第一批先预览，确认后自动跑完后续批次）与 `--confirm-each`（每批都停下来等确认）。进度写入 `assets/pipeline_state.json`，熔断、掉登录或每批确认停下时都能接着来。
+- **内置岗位词库。** `core/roles.json` 收录 29 个常用岗位与 29 个修饰词，每个岗位定义搜索词、标题必含词组和标题排除词。修饰词自动拼进搜索词：`AI产品经理` → 搜 `AI产品`，`税务会计` → 搜 `税务会计`，`Java后端` → 搜 `Java后端`。词库里没有的岗位按原词搜索与筛选。
+- `scripts/roles.py`：查看词库、解析一句话里的方向、试一个标题会不会被选中。
+- `profile.json` 新增 `search_keywords`，可手动指定搜索词覆盖词库给出的结果。
+- 19 项单元测试接入 CI，覆盖词库识别、标题规则、采集、筛选判据与分批计划。
+
+### 修复
+
+- **熔断或未确认送达的岗位此前会被当成「已投」**，以后再也不会进清单。现在只有 `sent` / `already` 算已处理，`blocked`、`unconfirmed`、`skip_lang` 会重新进入清单。
+- **抓取检测到未登录时退出码仍是 0**，一键流程会拿旧数据继续筛选投递。现在返回 3 并停下，会话中途过期也会直接退出并提示扫码。
+- **`--set degree_allow=本科,硕士` 会存成字符串**，筛选时被拆成单字，导致所有岗位都被过滤。现在按列表保存。
+- **筛选会读进几周前、其他方向的历史 CSV**。现在默认只筛本轮刚抓到的岗位（`assets/last_crawl.json`），加 `--all` 才使用全部历史数据。
+
+### 优化
+
+- 画像是校招时抓取自动带上「在校生/应届生」，只要实习时自动带上「实习」，在源头少抓不相关的岗位。
+- 排除关键词同时检查标题和公司名，「外包」「人力」这类词不会再漏。
+- 抓取写入本轮清单 `assets/last_crawl.json`，公司定向模式也参与本轮去重。
+- 显示分批计划、每批搜索词和本轮发出的招呼数量；支持 `--drop`（去掉清单里某几个）与 `--skip-batch`（放弃整批）。
+- 移除每次抓取结束后关于「权威要求增量刷新」的旧提示。
+
 ## [2.0.1] — 2026-11-30
 
 ### 修复
@@ -52,5 +78,6 @@ All notable changes to this project are documented here, following [Semantic Ver
 
 ---
 
+[2.1.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.0
 [2.0.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.0.1
 [2.0.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.0.0
