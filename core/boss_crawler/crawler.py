@@ -13,7 +13,8 @@ import urllib.parse
 
 from DrissionPage import WebPage
 
-from .auth import check_login_elements, check_login_status, check_page_status, wait_for_user_action
+from .auth import (check_login_elements, check_login_status, check_page_status,
+                   wait_for_user_action, _is_interactive)
 from .config import (
     CSV_FIELDS, ENCODING, ASSETS_DIR, DUP_PAGE_MIN_LINKS, DUP_PAGE_RATIO,
     co, sleep_config,
@@ -22,6 +23,10 @@ from .data_loader import load_existing_links, init_csv_file
 from resume_matcher.paths import crawl_summary_path
 from .menu import print_header, estimate_time
 from .state import time_stats
+
+
+class LoginRequired(Exception):
+    """抓取途中会话失效，且没有人在终端前可以扫码（skill 路径）。"""
 
 
 # ==================== 列表数据处理 ====================
@@ -157,6 +162,10 @@ def _crawl_paginated(dp, url, file_path, count_limit, existing_links, run_seen=N
 
             if status == 'need_login':
                 time_stats.end_request(False, '需要登录')
+                if not _is_interactive():
+                    # 没有人能按回车，空等 5 分钟没有意义：直接退出，由上层提示重新扫码
+                    dp.listen.stop()
+                    raise LoginRequired()
                 print(f"[第{page_num}页] [!] 检测到需要登录，请手动登录...")
                 if not wait_for_user_action(dp):
                     print("等待超时，停止爬取")
@@ -550,7 +559,7 @@ def crawl_job_details(dp, file_path, existing_links):
 # ==================== 共享编排函数（消除重复） ====================
 
 def execute_crawl_iteration(dp, positions, cities, is_custom, count_limit,
-                            with_detail, filter_query='', is_company=False):
+                            with_detail, filter_query='', is_company=False, run_seen=None):
     """
     执行爬取迭代（被 run_crawl_process 和 run_crawl_cli 共用）。
 
@@ -576,7 +585,7 @@ def execute_crawl_iteration(dp, positions, cities, is_custom, count_limit,
     # 于是同义关键词把同一批岗位重复爬、重复写、下游再重复解析一遍
     # （实测太原 5 个关键词写出 117 行，只有 53 个唯一 link）。
     # 它同时是 should_skip_remaining_pages 的判据来源。
-    run_seen = set()
+    run_seen = run_seen if run_seen is not None else set()
 
     for pos_path, pos_code, pos_name in positions:
         for city_name, city_code in cities:
@@ -590,7 +599,7 @@ def execute_crawl_iteration(dp, positions, cities, is_custom, count_limit,
                 existing_links = load_existing_links(file_path)
                 more = crawl_company(dp, pos_name, city_name, city_code,
                                      count_limit, with_detail, detail_existing_links,
-                                     filter_query=filter_query)
+                                     filter_query=filter_query, run_seen=run_seen)
                 for key in ('total', 'written', 'skipped', 'run_dups'):
                     total_stats[key] += more[key]
                 if with_detail and more['written'] > 0:
@@ -642,30 +651,6 @@ def print_crawl_summary(total_stats):
               f"（关键词命中同一批岗位，可考虑减少关键词数量）")
 
     time_stats.print_summary()
-
-
-def auto_refresh_requirements(with_detail):
-    """爬取结束后增量刷新岗位权威要求缓存（assets/job_requirements.json）。
-
-    只在本轮爬了详情时跑 —— 没 JD（岗位要求和职责）的话无从抽。增量逻辑见
-    perform_extraction：已缓存 link 跳过，仅把「新采到 JD 且没抽过」的补进缓存。
-
-    LLM 阶段是独立、可缺失的：配置没配、请求失败都只打印告警，绝不向上抛、
-    绝不拖垮本轮爬取本身。退出码非 0 时提示未刷新岗位评分将回退卡片标签。
-    """
-    if not with_detail:
-        print('\n[要求] 本轮未爬详情（无 JD 可抽），跳过权威要求增量刷新')
-        return
-    print('\n[要求] 爬取结束，增量刷新岗位权威要求…')
-    try:
-        from stages.run_requirements import perform_extraction
-        rc = perform_extraction()
-        if rc != 0:
-            print(f'  ⚠️ 权威要求增量刷新未完全成功（退出码 {rc}），'
-                  f'未刷新的岗位评分将回退卡片标签')
-    except Exception as exc:
-        # 配置缺失 / 网络 / 依赖任何一处出错都不该让爬取结果丢失。
-        print(f'  ⚠️ 权威要求增量刷新失败（不影响本次爬取）：{exc}')
 
 
 # ==================== 交互式爬取流程 ====================
@@ -785,8 +770,6 @@ def run_crawl_process():
     dp.quit()
     time_stats.stop()
     print_crawl_summary(total_stats)
-    auto_refresh_requirements(selections['with_detail'])
-
 
 # ==================== CLI 模式爬取 ====================
 
@@ -804,11 +787,11 @@ def run_crawl_cli(args):
 
     if not position_data:
         print("岗位数据加载失败，请先运行 --update-data 更新数据")
-        return
+        return 2
 
     if not city_data['hot'] and not city_data['other']:
         print("城市数据加载失败，请先运行 --update-data 更新数据")
-        return
+        return 2
 
     # 2. 展开参数
     pos_names = _expand_arg(args.positions)
@@ -816,11 +799,11 @@ def run_crawl_cli(args):
 
     if not pos_names:
         print("错误: 请通过 --position/-p 指定至少一个岗位名称或搜索关键词")
-        return
+        return 2
 
     if not city_names:
         print("错误: 请通过 --city/-c 指定至少一个城市")
-        return
+        return 2
 
     # 3. 解析位置
     is_custom = args.mode == 'custom'
@@ -833,13 +816,13 @@ def run_crawl_cli(args):
 
     if not positions:
         print("错误: 未匹配到任何岗位，请检查名称")
-        return
+        return 2
 
     # 4. 解析城市
     cities = find_cities_by_name(city_data, city_names)
     if not cities:
         print("错误: 未匹配到任何城市，请检查名称")
-        return
+        return 2
 
     # 5. 解析其他设置
     count_limit = args.count if args.count > 0 else None
@@ -881,10 +864,10 @@ def run_crawl_cli(args):
             confirm = input("\n确认开始爬取? (y/n): ").strip().lower()
         except EOFError:
             print("\n无法读取输入，使用 -y 跳过确认")
-            return
+            return 2
         if confirm != 'y':
             print("已取消爬取")
-            return
+            return 0
 
     # 7. 打开浏览器并检测登录（单次检测，不轮询）
     print_header("打开浏览器")
@@ -904,7 +887,7 @@ def run_crawl_cli(args):
         print()
         print("=" * 50)
         dp.quit()
-        return
+        return 3
 
     print("\n[OK] 登录状态已确认，开始爬取...")
 
@@ -912,15 +895,29 @@ def run_crawl_cli(args):
     print_header("开始爬取")
     time_stats.start()
 
-    total_stats = execute_crawl_iteration(
-        dp, positions, cities, is_custom, count_limit, with_detail, filter_query,
-        is_company=is_company
-    )
+    manifest = getattr(args, 'manifest', None)
+    unit_names = ['%s·%s' % (p[2], c[0]) for p in positions for c in cities]
+    run_seen = set()
+    _write_manifest(manifest, unit_names, run_seen)   # 先清空：抓取失败时不留上一轮的旧清单
+
+    try:
+        total_stats = execute_crawl_iteration(
+            dp, positions, cities, is_custom, count_limit, with_detail, filter_query,
+            is_company=is_company, run_seen=run_seen
+        )
+    except LoginRequired:
+        print("\n[LOGIN_NEEDED] 抓取途中登录失效，已停止。请重新扫码后再运行。")
+        _write_manifest(manifest, unit_names, run_seen)
+        try:
+            dp.quit()
+        except Exception:
+            pass
+        return 3
 
     dp.quit()
     time_stats.stop()
+    _write_manifest(manifest, unit_names, run_seen)
     print_crawl_summary(total_stats)
-    auto_refresh_requirements(with_detail)
 
     # 把爬取统计落到 run-dir，供 Claude 主代理在爬取后读取，判断是否达到最低岗位数量。
     # 主代理读不到 stdout（后台任务），所以这里显式写盘；crawl_summary.json 是约定的文件名。
@@ -937,3 +934,18 @@ def run_crawl_cli(args):
                 }, f, ensure_ascii=False, indent=2)
         except OSError as e:
             print(f"[警告] 写入爬取统计失败: {e}")
+
+    return 0
+
+
+def _write_manifest(path, units, links):
+    """把本轮实际看到的岗位链接写盘，供 select.py 只筛这一批（它们刚刚还在线）。"""
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'time': time.strftime('%Y-%m-%d %H:%M'), 'units': units,
+                       'links': sorted(links)}, f, ensure_ascii=False, indent=1)
+    except OSError as e:
+        print(f"[警告] 写入抓取清单失败: {e}")

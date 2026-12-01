@@ -70,7 +70,7 @@ def crawl_company_jobs(dp, company, city_code, file_path, count_limit, existing_
 
 
 def crawl_company(dp, company, city_name, city_code, count_limit, with_detail,
-                  detail_existing_links=None, filter_query=''):
+                  detail_existing_links=None, filter_query='', run_seen=None):
     """
     单个 公司×城市 的完整采集：搜索过滤翻页 →（可选）详情回填。
 
@@ -79,7 +79,7 @@ def crawl_company(dp, company, city_name, city_code, count_limit, with_detail,
     file_path = company_output_path(company, city_name)
     existing_links = load_existing_links(file_path)
     stats = crawl_company_jobs(dp, company, city_code, file_path, count_limit,
-                               existing_links, filter_query=filter_query)
+                               existing_links, run_seen=run_seen, filter_query=filter_query)
 
     if with_detail and stats[1] > 0:   # stats[1] = written
         from .crawler import crawl_job_details

@@ -180,8 +180,7 @@ def main():
     # 如果提供了岗位和城市参数，走 CLI 模式
     if args.positions and args.cities:
         with _crawl_timing(run_dir):
-            run_crawl_cli(args)
-        return
+            return run_crawl_cli(args)
 
     # 否则走原有交互式流程
     while True:

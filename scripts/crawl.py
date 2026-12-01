@@ -6,16 +6,21 @@
 # Author   : alberttao <1368396387@qq.com>
 # Created  : 2026-11-29
 # License  : MIT
-"""按 config.json 抓岗位，落盘到 assets/post_data/company/ 或 custom/。
+"""按画像和配置抓岗位，落盘到 assets/post_data/company/ 或 custom/。
 
 两种模式（自动选择）：
   · companies 非空 → 公司定向：把这些公司在目标城市的在招岗全抓下来
-  · companies 为空、keywords 非空 → 关键词搜索
+  · 否则           → 关键词搜索，搜索词来自岗位词库（core/roles.json），
+                     例如方向「AI产品经理」搜「AI产品」
+
+画像只要校招/实习时，会自动带上 BOSS 的经验或工作类型筛选，少抓不相关的岗位。
+本轮实际看到的岗位链接写进 assets/last_crawl.json，筛选默认只用这一批。
 
 用法:
-    python scripts/crawl.py               # 按配置抓
+    python scripts/crawl.py               # 按画像抓
     python scripts/crawl.py --companies 公司A,公司B --cities A城
-    python scripts/crawl.py --keywords "AI应用开发,AI Agent"
+    python scripts/crawl.py --keywords "AI产品,数据产品"
+退出码: 0 完成 / 2 参数或数据错误 / 3 需要重新登录
 """
 
 import argparse
@@ -69,9 +74,8 @@ def main():
     cfg = env.load_config()
 
     companies = (args.companies.split(',') if args.companies else cfg['companies']) or []
-    # 关键词默认由求职画像里的「方向」展开，例如 AI应用开发 → AI/大模型/Agent/应用开发
-    keywords = (args.keywords.split(',') if args.keywords
-                else env.expand_directions(profile.get('directions') or []))
+    # 搜索词默认由岗位词库展开画像里的方向，例如 AI产品经理 → AI产品
+    keywords = (args.keywords.split(',') if args.keywords else env.all_queries(profile))
     cities = (args.cities.split(',') if args.cities else profile.get('cities')) or []
     if args.degree:
         degrees = [d.strip() for d in args.degree.split(',') if d.strip()]
@@ -91,6 +95,16 @@ def main():
         print('       想收窄: python scripts/intake.py --set cities=A城,B城', flush=True)
 
     extra = {}
+    auto_note = ''
+    if not args.experience and not args.job_type:
+        # 没有手动指定时，按身份推断：只要校招 → 在校生/应届生；只要实习 → 实习
+        auto = env.crawl_filters(profile)
+        if auto.get('experience'):
+            args.experience = ','.join(auto['experience'])
+        if auto.get('job_type'):
+            args.job_type = ','.join(auto['job_type'])
+        if auto:
+            auto_note = '（按身份自动带上）'
     if args.experience:
         extra['-e'] = [x.strip() for x in args.experience.split(',') if x.strip()]
     if args.job_type:
@@ -104,10 +118,11 @@ def main():
     if not built:
         print('[ERROR] 既没有指定公司，也没有岗位方向，无法抓取。', flush=True)
         print('  两条路任选一条：', flush=True)
-        print('    1) 给方向（推荐）: python scripts/intake.py --set directions=后端开发,AI应用开发', flush=True)
-        print('    2) 指定公司      : python scripts/crawl.py --companies "字节跳动,美团"', flush=True)
+        print('    1) 给方向（推荐）: python scripts/intake.py --set directions=AI产品经理,会计', flush=True)
+        print('    2) 指定公司      : python scripts/crawl.py --companies "公司A,公司B"', flush=True)
         return 2
     argv, mode = built
+    argv += ['--manifest', env.LAST_CRAWL_PATH]
 
     env.hr('开始抓岗位')
     print('模式  : %s' % ('公司定向' if mode == 'company' else '关键词搜索'), flush=True)
@@ -117,19 +132,19 @@ def main():
     print('详情  : %s' % ('是' if detail else '否'), flush=True)
     print('学历  : %s' % ('/'.join(degrees) if degrees else '不限'), flush=True)
     if extra:
-        print('附加  : %s' % ' '.join('%s=%s' % (k, '/'.join(v)) for k, v in extra.items()), flush=True)
+        print('附加  : %s%s' % (' '.join('%s=%s' % (k, '/'.join(v)) for k, v in extra.items()), auto_note), flush=True)
     print('预计  : 约 %d 分钟' % max(2, len(cities) * len(companies or keywords) // 3), flush=True)
 
     sys.argv = argv
     from boss_crawler import main as crawl_main
 
     try:
-        crawl_main()
+        code = crawl_main()
     except SystemExit as exc:
-        code = exc.code or 0
-        print('[DONE] 抓取结束，退出码 %s' % code, flush=True)
-        return int(code) if isinstance(code, int) else 0
-    return 0
+        code = exc.code
+    code = code if isinstance(code, int) else 0
+    print('[DONE] 抓取结束，退出码 %s' % code, flush=True)
+    return code
 
 
 if __name__ == '__main__':

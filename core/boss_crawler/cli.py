@@ -78,6 +78,8 @@ def parse_args():
                         help='关闭请求等待时间（默认开启）')
     parser.add_argument('--yes', '-y', action='store_true',
                         help='跳过确认，直接开始爬取')
+    parser.add_argument('--manifest', default=None,
+                        help='把本轮实际看到的岗位链接写到这个 JSON 文件，供筛选只用这一批')
 
     # 筛选参数
     parser.add_argument('--jobType', '-j', action='append', dest='job_types', default=None,
