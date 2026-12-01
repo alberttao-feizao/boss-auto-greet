@@ -1,0 +1,442 @@
+{
+  "_说明": ["岗位词库：把「我想做 AI 产品经理」这样的口语，翻译成 BOSS 上真正好用的搜索词和标题筛选规则。", "roles     —— 岗位。aliases 是用户可能的叫法；queries 是没有修饰词时的搜索词；core 是和修饰词拼接时用的词干；", "             require 是标题必须命中的词组（每组至少命中一个，组与组之间都要满足）；exclude 是标题出现就排除的词。", "modifiers —— 修饰词。出现在岗位名前面时会和 core 拼成搜索词，例如 AI + 产品经理 → 搜「AI产品」。", "             title_required 为 false 的修饰词只参与搜索，不要求标题里出现（如编程语言）。", "英文词按单词边界匹配，AI 不会命中 Trainee；中文按子串匹配。想新增岗位，照着已有条目加一项即可。"],
+  "roles": [
+    {
+      "id": "ai_app",
+      "label": "AI应用开发",
+      "aliases": ["AI应用开发", "AI应用", "AI开发", "AI工程师", "大模型应用开发", "大模型应用", "大模型开发", "LLM应用", "Agent开发", "智能体开发", "AIGC开发", "提示词工程"],
+      "core": "AI应用",
+      "queries": ["AI应用开发", "大模型应用", "Agent开发"],
+      "require": [["AI", "AIGC", "大模型", "LLM", "Agent", "智能体", "RAG", "GPT", "多模态"], ["开发", "工程师", "研发", "应用", "架构", "Agent", "智能体", "全栈", "后端", "前端"]],
+      "exclude": ["产品经理", "产品运营", "运营", "销售", "标注", "训练师", "讲师", "客服", "售前", "商务", "设计师", "算法"]
+    },
+    {
+      "id": "llm_algo",
+      "label": "大模型算法",
+      "aliases": ["大模型算法", "LLM算法", "NLP算法", "多模态算法", "大模型研究"],
+      "core": "大模型算法",
+      "queries": ["大模型算法", "NLP算法"],
+      "require": [["大模型", "LLM", "NLP", "多模态", "自然语言", "AIGC", "预训练", "语言模型"], ["算法", "研究员", "科学家", "工程师"]],
+      "exclude": ["标注", "销售", "产品经理", "训练师", "讲师"]
+    },
+    {
+      "id": "algorithm",
+      "label": "算法工程师",
+      "aliases": ["算法工程师", "算法", "机器学习", "深度学习"],
+      "core": "算法",
+      "queries": ["算法工程师"],
+      "require": [["算法", "机器学习", "深度学习", "Machine Learning"]],
+      "exclude": ["销售", "产品经理", "标注", "讲师"]
+    },
+    {
+      "id": "backend",
+      "label": "后端开发",
+      "aliases": ["后端开发", "后端", "服务端开发", "服务端", "服务器开发", "Server"],
+      "core": "后端",
+      "queries": ["后端开发"],
+      "require": [["后端", "服务端", "Server", "服务器", "Java", "Golang", "Go开发", "Go工程师", "PHP", "C++", "Python开发", "Python工程师"]],
+      "exclude": ["前端", "测试", "运维", "实施", "售前", "销售", "客服", "讲师", "Android", "iOS", "数据分析", "算法"]
+    },
+    {
+      "id": "frontend",
+      "label": "前端开发",
+      "aliases": ["前端开发", "前端", "Web前端", "H5开发", "小程序开发"],
+      "core": "前端",
+      "queries": ["前端开发"],
+      "require": [["前端", "Web", "H5", "React", "Vue", "小程序", "JavaScript", "TypeScript"]],
+      "exclude": ["后端开发", "测试", "设计师", "销售", "讲师"]
+    },
+    {
+      "id": "fullstack",
+      "label": "全栈开发",
+      "aliases": ["全栈开发", "全栈", "Full Stack", "Fullstack"],
+      "core": "全栈",
+      "queries": ["全栈开发"],
+      "require": [["全栈", "Full Stack", "Fullstack"]],
+      "exclude": ["销售", "讲师"]
+    },
+    {
+      "id": "client",
+      "label": "客户端开发",
+      "aliases": ["客户端开发", "客户端", "Android", "iOS", "移动端开发", "移动端", "鸿蒙", "HarmonyOS", "Flutter"],
+      "core": "客户端",
+      "queries": ["Android开发", "iOS开发"],
+      "require": [["客户端", "Android", "iOS", "移动端", "鸿蒙", "HarmonyOS", "Flutter"]],
+      "exclude": ["测试", "销售", "讲师"]
+    },
+    {
+      "id": "qa",
+      "label": "测试",
+      "aliases": ["测试开发", "测试工程师", "软件测试", "测试", "QA"],
+      "core": "测试",
+      "queries": ["测试工程师", "测试开发"],
+      "require": [["测试", "QA"]],
+      "exclude": ["销售", "讲师", "产品经理", "试用", "试药"]
+    },
+    {
+      "id": "devops",
+      "label": "运维",
+      "aliases": ["运维开发", "运维工程师", "运维", "SRE", "DevOps"],
+      "core": "运维",
+      "queries": ["运维工程师", "SRE"],
+      "require": [["运维", "SRE", "DevOps", "可靠性"]],
+      "exclude": ["销售", "客服", "讲师", "物业", "设备运维"]
+    },
+    {
+      "id": "data_analysis",
+      "label": "数据分析",
+      "aliases": ["数据分析师", "数据分析", "商业分析", "经营分析", "BI分析", "BI"],
+      "core": "数据分析",
+      "queries": ["数据分析"],
+      "require": [["数据分析", "商业分析", "BI", "经营分析", "数据运营", "Data Analyst"]],
+      "exclude": ["销售", "讲师", "标注"]
+    },
+    {
+      "id": "data_eng",
+      "label": "数据开发",
+      "aliases": ["数据开发", "大数据开发", "大数据", "数仓", "数据仓库", "数据工程", "ETL"],
+      "core": "数据开发",
+      "queries": ["数据开发", "大数据开发"],
+      "require": [["数据开发", "大数据", "数仓", "数据仓库", "ETL", "数据工程", "Hadoop", "Spark", "Flink"]],
+      "exclude": ["销售", "标注", "讲师"]
+    },
+    {
+      "id": "embedded",
+      "label": "嵌入式开发",
+      "aliases": ["嵌入式开发", "嵌入式", "单片机", "驱动开发", "固件开发"],
+      "core": "嵌入式",
+      "queries": ["嵌入式开发"],
+      "require": [["嵌入式", "单片机", "驱动", "固件", "MCU"]],
+      "exclude": ["销售", "讲师"]
+    },
+    {
+      "id": "security",
+      "label": "网络安全",
+      "aliases": ["网络安全", "信息安全", "安全工程师", "渗透测试", "安全研究"],
+      "core": "安全",
+      "queries": ["网络安全", "安全工程师"],
+      "require": [["安全", "渗透", "攻防"]],
+      "exclude": ["安全员", "安全生产", "销售", "讲师", "保安", "消防", "EHS"]
+    },
+    {
+      "id": "product_manager",
+      "label": "产品经理",
+      "aliases": ["产品经理", "产品策划", "产品专员", "产品助理", "产品", "PM", "Product Manager"],
+      "core": "产品",
+      "queries": ["产品经理"],
+      "require": [["产品经理", "产品策划", "产品专员", "产品助理", "产品负责人", "产品总监", "产品主管", "产品专家", "产品实习", "产品岗", "PM", "Product Manager"]],
+      "exclude": ["销售", "产品运营", "售前", "产品测试", "采购"]
+    },
+    {
+      "id": "project_manager",
+      "label": "项目经理",
+      "aliases": ["项目经理", "项目管理", "PMO", "项目助理", "交付经理"],
+      "core": "项目",
+      "queries": ["项目经理"],
+      "require": [["项目经理", "项目管理", "PMO", "项目助理", "项目主管", "交付经理"]],
+      "exclude": ["销售", "工程项目", "施工", "建筑", "土建", "装修"]
+    },
+    {
+      "id": "design",
+      "label": "UI/UX设计",
+      "aliases": ["UI设计", "UX设计", "UI/UX", "交互设计", "视觉设计", "用户体验设计", "用户体验", "界面设计"],
+      "core": "设计",
+      "queries": ["UI设计", "交互设计"],
+      "require": [["UI", "UX", "视觉设计", "交互设计", "用户体验", "体验设计", "界面设计"]],
+      "exclude": ["销售", "讲师", "老师"]
+    },
+    {
+      "id": "operations",
+      "label": "运营",
+      "aliases": ["运营"],
+      "core": "运营",
+      "queries": ["运营"],
+      "require": [["运营"]],
+      "exclude": ["销售", "客服", "运维", "店长", "门店"]
+    },
+    {
+      "id": "marketing",
+      "label": "市场营销",
+      "aliases": ["市场营销", "市场推广", "品牌营销", "品牌", "营销", "市场", "公关"],
+      "core": "市场",
+      "queries": ["市场营销", "品牌"],
+      "require": [["市场", "营销", "品牌", "推广", "投放", "公关", "Marketing"]],
+      "exclude": ["销售", "客服", "门店", "地推", "电话"]
+    },
+    {
+      "id": "sales",
+      "label": "销售",
+      "aliases": ["销售", "商务拓展", "商务", "BD", "客户经理", "大客户"],
+      "core": "销售",
+      "queries": ["销售", "商务拓展"],
+      "require": [["销售", "商务", "BD", "客户经理", "大客户", "渠道"]],
+      "exclude": []
+    },
+    {
+      "id": "accounting",
+      "label": "会计",
+      "aliases": ["会计", "核算", "记账"],
+      "core": "会计",
+      "queries": ["会计"],
+      "require": [["会计", "核算", "总账", "记账", "应收", "应付", "往来", "账务"]],
+      "exclude": ["销售", "讲师", "老师", "顾问", "招生"]
+    },
+    {
+      "id": "finance",
+      "label": "财务",
+      "aliases": ["财务分析", "财务BP", "财务专员", "财务", "FP&A", "出纳"],
+      "core": "财务",
+      "queries": ["财务专员", "财务分析"],
+      "require": [["财务", "FP&A", "出纳", "资金", "预算"]],
+      "exclude": ["销售", "讲师", "顾问", "招生"]
+    },
+    {
+      "id": "audit",
+      "label": "审计",
+      "aliases": ["审计", "内审", "内控"],
+      "core": "审计",
+      "queries": ["审计"],
+      "require": [["审计", "内审", "内控"]],
+      "exclude": ["销售", "讲师", "招生"]
+    },
+    {
+      "id": "tax",
+      "label": "税务",
+      "aliases": ["税务", "税务专员", "税务师"],
+      "core": "税务",
+      "queries": ["税务"],
+      "require": [["税务", "纳税", "税务筹划"]],
+      "exclude": ["销售", "顾问", "讲师"]
+    },
+    {
+      "id": "hr",
+      "label": "人力资源",
+      "aliases": ["人力资源", "人事", "HRBP", "HR", "招聘", "薪酬绩效", "组织发展"],
+      "core": "人力",
+      "queries": ["人力资源", "招聘专员", "HRBP"],
+      "require": [["人力", "HR", "招聘", "人事", "薪酬", "绩效", "培训", "组织发展", "HRBP"]],
+      "exclude": ["销售", "讲师", "兼职"]
+    },
+    {
+      "id": "admin",
+      "label": "行政",
+      "aliases": ["行政", "前台", "行政专员", "总经理助理", "总裁助理"],
+      "core": "行政",
+      "queries": ["行政专员"],
+      "require": [["行政", "前台", "办公室主任", "总经理助理", "总裁助理"]],
+      "exclude": ["销售", "司机", "保洁"]
+    },
+    {
+      "id": "legal",
+      "label": "法务",
+      "aliases": ["法务", "律师", "合规", "法律顾问", "知识产权"],
+      "core": "法务",
+      "queries": ["法务", "合规"],
+      "require": [["法务", "律师", "合规", "法律", "知识产权", "专利"]],
+      "exclude": ["销售", "讲师", "招生"]
+    },
+    {
+      "id": "consulting",
+      "label": "咨询",
+      "aliases": ["管理咨询", "咨询顾问", "咨询", "战略分析", "战略"],
+      "core": "咨询",
+      "queries": ["咨询顾问", "战略分析"],
+      "require": [["咨询", "顾问", "战略"]],
+      "exclude": ["销售", "课程顾问", "置业顾问", "保险", "留学", "招生", "美容"]
+    },
+    {
+      "id": "investment",
+      "label": "投资研究",
+      "aliases": ["行业研究", "行研", "投研", "投资分析", "投资经理", "投资", "研究员"],
+      "core": "投资",
+      "queries": ["行业研究", "投资分析"],
+      "require": [["投资", "行研", "行业研究", "投研", "研究员", "分析师", "投行"]],
+      "exclude": ["销售", "理财顾问", "保险", "客户经理", "讲师", "算法"]
+    },
+    {
+      "id": "supply_chain",
+      "label": "供应链",
+      "aliases": ["供应链", "采购", "物流", "仓储", "PMC"],
+      "core": "供应链",
+      "queries": ["供应链", "采购"],
+      "require": [["供应链", "采购", "物流", "仓储", "物控", "PMC"]],
+      "exclude": ["司机", "搬运", "普工", "销售", "装卸"]
+    }
+  ],
+  "modifiers": [
+    {
+      "id": "ai",
+      "aliases": ["AI", "AIGC", "大模型", "LLM", "人工智能", "智能体", "Agent", "多模态"],
+      "require": ["AI", "AIGC", "大模型", "LLM", "人工智能", "智能体", "Agent", "GPT", "多模态"],
+      "title_required": true
+    },
+    {
+      "id": "data",
+      "aliases": ["数据"],
+      "require": ["数据", "Data", "BI"],
+      "title_required": true
+    },
+    {
+      "id": "growth",
+      "aliases": ["用户增长", "增长"],
+      "require": ["增长", "Growth", "拉新"],
+      "title_required": true
+    },
+    {
+      "id": "ecommerce",
+      "aliases": ["跨境电商", "电商"],
+      "require": ["电商", "跨境", "淘宝", "天猫", "京东", "拼多多", "抖店", "亚马逊", "Shopee"],
+      "title_required": true
+    },
+    {
+      "id": "game",
+      "aliases": ["游戏"],
+      "require": ["游戏", "Game"],
+      "title_required": true
+    },
+    {
+      "id": "new_media",
+      "aliases": ["新媒体", "自媒体", "短视频", "小红书", "抖音", "公众号", "直播"],
+      "require": ["新媒体", "自媒体", "短视频", "小红书", "抖音", "公众号", "视频号", "直播"],
+      "title_required": true
+    },
+    {
+      "id": "content",
+      "aliases": ["内容"],
+      "require": ["内容", "编辑", "社区"],
+      "title_required": true
+    },
+    {
+      "id": "user",
+      "aliases": ["用户", "会员", "社群"],
+      "require": ["用户", "会员", "社群"],
+      "title_required": true
+    },
+    {
+      "id": "overseas",
+      "aliases": ["海外", "出海", "国际化"],
+      "require": ["海外", "出海", "国际", "跨境", "Global"],
+      "title_required": true
+    },
+    {
+      "id": "strategy",
+      "aliases": ["策略"],
+      "require": ["策略"],
+      "title_required": true
+    },
+    {
+      "id": "tob",
+      "aliases": ["B端", "ToB", "SaaS"],
+      "require": ["B端", "ToB", "SaaS", "企业"],
+      "title_required": true
+    },
+    {
+      "id": "toc",
+      "aliases": ["C端", "ToC"],
+      "require": ["C端", "ToC"],
+      "title_required": true
+    },
+    {
+      "id": "fintech",
+      "aliases": ["金融", "支付", "风控"],
+      "require": ["金融", "支付", "信贷", "风控", "银行", "证券", "保险"],
+      "title_required": true
+    },
+    {
+      "id": "search",
+      "aliases": ["搜索"],
+      "require": ["搜索", "Search"],
+      "title_required": true
+    },
+    {
+      "id": "recommend",
+      "aliases": ["推荐"],
+      "require": ["推荐"],
+      "title_required": true
+    },
+    {
+      "id": "ads",
+      "aliases": ["广告", "商业化"],
+      "require": ["广告", "商业化"],
+      "title_required": true
+    },
+    {
+      "id": "vision",
+      "aliases": ["计算机视觉", "视觉", "CV", "图像"],
+      "require": ["视觉", "CV", "图像", "Vision"],
+      "title_required": true
+    },
+    {
+      "id": "nlp",
+      "aliases": ["NLP", "自然语言"],
+      "require": ["NLP", "自然语言", "文本"],
+      "title_required": true
+    },
+    {
+      "id": "product_prefix",
+      "aliases": ["产品"],
+      "require": ["产品"],
+      "title_required": true
+    },
+    {
+      "id": "cost",
+      "aliases": ["成本"],
+      "require": ["成本"],
+      "title_required": true
+    },
+    {
+      "id": "tax_prefix",
+      "aliases": ["税务"],
+      "require": ["税务"],
+      "title_required": true
+    },
+    {
+      "id": "ledger",
+      "aliases": ["总账"],
+      "require": ["总账"],
+      "title_required": true
+    },
+    {
+      "id": "automation",
+      "aliases": ["自动化"],
+      "require": ["自动化"],
+      "title_required": true
+    },
+    {
+      "id": "lang_java",
+      "aliases": ["Java"],
+      "require": ["Java"],
+      "title_required": false
+    },
+    {
+      "id": "lang_go",
+      "aliases": ["Golang", "Go"],
+      "require": ["Go", "Golang"],
+      "title_required": false
+    },
+    {
+      "id": "lang_python",
+      "aliases": ["Python"],
+      "require": ["Python"],
+      "title_required": false
+    },
+    {
+      "id": "lang_cpp",
+      "aliases": ["C++"],
+      "require": ["C++"],
+      "title_required": false
+    },
+    {
+      "id": "lang_php",
+      "aliases": ["PHP"],
+      "require": ["PHP"],
+      "title_required": false
+    },
+    {
+      "id": "lang_node",
+      "aliases": ["Node.js", "Node"],
+      "require": ["Node"],
+      "title_required": false
+    }
+  ]
+}

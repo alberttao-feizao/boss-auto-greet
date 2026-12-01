@@ -16,7 +16,9 @@
   python scripts/intake.py --show                # 看当前条件
   python scripts/intake.py --reset               # 清空重来
 
-只用规则解析，不调用任何模型：能识别的落盘，识别不了的列出来让人补。
+规则解析：能识别的落盘，识别不了的列出来让人补。
+岗位方向交给内置岗位词库（core/roles.json）识别，
+例如「AI 产品经理」会被识别成方向「AI产品经理」，搜索时用「AI产品」。
 """
 
 import argparse
@@ -26,6 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'core'))
 import env  # noqa: E402
+from role_library import library  # noqa: E402
 
 LANG_ALIAS = {
     'python': 'Python', 'java': 'Java', 'golang': 'Go', 'go': 'Go',
@@ -44,7 +47,8 @@ GUIDE = """
 
   1. 身份   校招 / 社招 / 实习？哪一届毕业？
   2. 城市   想在哪些城市？不挑就说「都可以」
-  3. 方向   想做什么岗位？（AI应用开发 / 后端 / 算法 / 数据 / 前端 / 测试 / 产品…）
+  3. 方向   想做什么岗位？（产品经理 / AI应用开发 / 后端开发 / 会计 / 运营 / 数据分析…）
+           可以带上细分方向，比如「AI产品经理」「新媒体运营」「税务会计」
   4. 技术栈 会哪些语言？（决定哪些岗位会被跳过；不限就说「都可以」）
   5. 底线   实习日薪多少以上、正式岗月薪多少以上、不投哪些公司或类型？
 
@@ -121,16 +125,12 @@ def parse_text(text):
         got['languages'] = langs
 
     # ── 方向
-    dirs = []
-    for spec in env.DIRECTION_MAP.values():
-        if any(tr in low for tr in spec['triggers']):
-            if spec['label'] not in dirs:
-                dirs.append(spec['label'])
+    dirs = library().parse(t_clean)
     if dirs:
         got['directions'] = dirs
     elif not says_any:
-        unknown.append('方向：没听出想做什么岗位，可选 ' +
-                       ' / '.join(s['label'] for s in env.DIRECTION_MAP.values()))
+        unknown.append('方向：没听出想做什么岗位，例如 ' +
+                       ' / '.join(r['label'] for r in library().roles[:10]) + ' …')
 
     # ── 薪资底线
     # 三种常见说法都要认：「日薪350」「350/天」「350一天」「350元一天」
@@ -160,10 +160,10 @@ def parse_text(text):
                                       '出差', '兼职', '派遣')):
             if word not in ex_keywords:
                 ex_keywords.append(word)
-        elif word in ('校招', '实习', '社招'):
-            continue
         elif word in env.CITY_LIST:
             continue
+        elif re.fullmatch(r'(博士|硕士|研究生|本科|大专|专科)(生|学历)?', word):
+            continue  # 学历门槛单独解析（degree_allow），不算排除公司
         elif word and word not in ex_companies:
             ex_companies.append(word)
     if ex_companies:
@@ -201,6 +201,27 @@ def show(profile):
     ]
     for k, v in rows:
         print('  %-8s %s' % (k, v), flush=True)
+
+    specs = env.direction_specs(profile)
+    custom = profile.get('search_keywords') or []
+    if specs or custom:
+        print('\n  ── 搜索与筛选规则（来自岗位词库）', flush=True)
+        for sp in specs:
+            tag = '' if sp['role'] else '（词库里没有，按原词搜索）'
+            print('  %s%s' % (sp['label'], tag), flush=True)
+            if not custom:
+                print('      搜索词   %s' % ' / '.join(sp['queries']), flush=True)
+            for i, g in enumerate(sp['require']):
+                print('      %s %s' % ('标题需含' if i == 0 else '并且含  ', '/'.join(g[:8]) + (' …' if len(g) > 8 else '')), flush=True)
+            if sp['exclude']:
+                print('      标题排除 %s' % '/'.join(sp['exclude'][:8]), flush=True)
+        if custom:
+            print('  手动指定的搜索词: %s' % ' / '.join(custom), flush=True)
+        auto = env.crawl_filters(profile)
+        if auto:
+            labels = {'experience': '经验', 'job_type': '工作类型'}
+            print('  抓取时自动带上: %s（按身份推断）' % '，'.join(
+                '%s=%s' % (labels.get(k, k), '/'.join(v)) for k, v in auto.items()), flush=True)
     if profile.get('raw_text'):
         print('\n  原话: %s' % profile['raw_text'][:120], flush=True)
 
@@ -251,7 +272,8 @@ def main():
         if k == 'cities' and ANY_HINT.fullmatch(v):
             profile[k] = list(env.CITY_FALLBACK)
         elif k in ('cities', 'directions', 'languages', 'job_types',
-                   'exclude_companies', 'exclude_keywords'):
+                   'exclude_companies', 'exclude_keywords',
+                   'degree_allow', 'search_keywords'):
             profile[k] = [x.strip() for x in v.split(',') if x.strip()]
         elif k in ('intern_min_daily', 'salary_floor'):
             try:
@@ -274,7 +296,7 @@ def main():
     if unknown:
         hints = {'身份': 'status=campus 或 social',
                  '城市': 'cities=A城,B城',
-                 '方向': 'directions=AI应用开发,后端开发'}
+                 '方向': 'directions=AI产品经理,会计'}
         print('\n还需要你补充（这些没解析出来）：', flush=True)
         for u in unknown:
             print('  · %s' % u, flush=True)

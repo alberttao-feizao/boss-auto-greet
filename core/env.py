@@ -27,6 +27,17 @@ ASSETS = os.environ.get('BOSS_AUTO_ASSETS') or os.path.join(ROOT, 'assets')
 POST_DATA = os.path.join(ASSETS, 'post_data')
 CONFIG_PATH = os.path.join(ROOT, 'config.json')
 PROFILE_PATH = os.path.join(ROOT, 'profile.json')
+CAND_PATH = os.path.join(ASSETS, 'candidates.json')
+LOG_PATH = os.path.join(ASSETS, 'greet_log.jsonl')
+# 最近一次抓取实际看到的岗位链接。筛选默认只用这一批，避免旧数据混进清单。
+LAST_CRAWL_PATH = os.path.join(ASSETS, 'last_crawl.json')
+# 边爬边投的进度：还剩哪些批次、当前待发送的清单。
+PIPELINE_PATH = os.path.join(ASSETS, 'pipeline_state.json')
+
+# 日志里算「已经处理完」的状态：真发出去了，或者之前就聊过。
+# 被熔断拦下（blocked）、未确认送达（unconfirmed）、语言跳过（skip_lang）等
+# 都不算，下次还会重新进入清单。
+SETTLED_STATUSES = ('sent', 'already')
 
 for p in (CORE, SCRIPTS):
     if p not in sys.path:
@@ -61,6 +72,7 @@ PROFILE_DEFAULTS = {
     "exclude_companies": [],
     "exclude_keywords": [],
     "degree_allow": [],          # 允许的学历要求，空 = 不限
+    "search_keywords": [],       # 手动指定的搜索词，非空时覆盖词库给出的搜索词
     "exclude_headhunter": False,  # 默认不排除，由用户决定
     "raw_text": "",
 }
@@ -84,45 +96,65 @@ def effective_job_types(profile):
     types = [x for x in (profile.get('job_types') or []) if x in ALL_JOB_TYPES]
     return types or list(ALL_JOB_TYPES)
 
-# 方向 → 标题关键词。求职者说「AI应用开发」，这里展开成 BOSS 上真实出现的叫法。
-DIRECTION_MAP = {
-    'ai_app': {
-        'label': 'AI 应用开发',
-        'triggers': ['ai应用', 'ai 应用', '大模型应用', 'llm应用', '智能体', 'agent',
-                     'ai开发', 'ai 开发', '提示词'],
-        'keywords': ['AI', '大模型', 'Agent', '智能体', 'LLM', '应用开发'],
-    },
-    'backend': {
-        'label': '后端开发',
-        'triggers': ['后端', '服务端', 'java', 'golang', 'go开发', 'server'],
-        'keywords': ['后端', '服务端'],
-    },
-    'algorithm': {
-        'label': '算法',
-        'triggers': ['算法', '机器学习', '深度学习', 'nlp', 'cv', '推荐'],
-        'keywords': ['算法', '机器学习', '深度学习', 'NLP', 'CV'],
-    },
-    'data': {
-        'label': '数据',
-        'triggers': ['数据工程', '数据开发', '数据分析', '数仓', '大数据'],
-        'keywords': ['数据', '大数据', '数仓'],
-    },
-    'frontend': {
-        'label': '前端',
-        'triggers': ['前端', 'web', 'h5', 'react', 'vue'],
-        'keywords': ['前端', 'Web', 'H5'],
-    },
-    'test': {
-        'label': '测试',
-        'triggers': ['测试', 'qa', '质量'],
-        'keywords': ['测试', 'QA'],
-    },
-    'product': {
-        'label': '产品',
-        'triggers': ['产品经理', '产品设计', 'pm'],
-        'keywords': ['产品经理', '产品'],
-    },
-}
+# ==================== 岗位词库 ====================
+# 方向的搜索词与标题规则统一来自 core/roles.json（见 role_library.py）。
+# 画像里存的是用户说的方向原话，例如「AI产品经理」，运行时再展开。
+
+def direction_specs(profile):
+    """画像里每个方向 → 词库规则（搜索词、标题需含、标题排除）。"""
+    from role_library import library
+    lib = library()
+    return [lib.resolve(d) for d in (profile.get('directions') or []) if str(d).strip()]
+
+
+def search_units(profile):
+    """抓取单元：[(方向名, [搜索词…]), …]。
+
+    画像里填了 search_keywords 时以它为准（用户或 Agent 手动指定的搜索词），
+    否则按每个方向在词库里的搜索词来。
+    """
+    custom = [k.strip() for k in (profile.get('search_keywords') or []) if str(k).strip()]
+    if custom:
+        return [('自定义搜索词', custom)]
+    units = []
+    for spec in direction_specs(profile):
+        if spec['queries']:
+            units.append((spec['label'], list(spec['queries'])))
+    return units
+
+
+def all_queries(profile):
+    out = []
+    for _label, qs in search_units(profile):
+        for q in qs:
+            if q not in out:
+                out.append(q)
+    return out
+
+
+def title_matches(specs, title):
+    """标题是否符合任意一个方向；没有方向时一律放行。"""
+    if not specs:
+        return True
+    from role_library import RoleLibrary
+    return any(RoleLibrary.title_ok(s, title) for s in specs)
+
+
+def crawl_filters(profile):
+    """按身份自动带上 BOSS 的搜索筛选，在源头少抓不相关的岗位。
+
+    只看 job_types：
+      · 只要校招，或校招 + 实习 → 经验 = 在校生 / 应届生
+      · 只要实习                → 工作类型 = 实习
+      · 包含社招                → 不加（社招的经验年限因人而异）
+    返回 {crawl.py 的参数名: [取值…]}
+    """
+    types = set(effective_job_types(profile))
+    if 'social' in types:
+        return {}
+    if types == {'intern'}:
+        return {'job_type': ['实习']}
+    return {'experience': ['在校生', '应届生']}
 
 
 def load_config(path=None):
@@ -172,24 +204,34 @@ def require_profile():
     return p
 
 
-def expand_directions(directions):
-    """把「AI应用开发」这类口语方向，展开成标题关键词集合。"""
-    out = []
-    for d in directions or []:
-        low = str(d).lower().strip()
-        matched = False
-        for spec in DIRECTION_MAP.values():
-            if any(t in low for t in spec['triggers']) or low == spec['label'].lower():
-                for kw in spec['keywords']:
-                    if kw not in out:
-                        out.append(kw)
-                matched = True
-        if not matched and d and d not in out:
-            out.append(str(d))
-    return out
-
-
 def hr(title):
     print('\n' + '=' * 52, flush=True)
     print('  %s' % title, flush=True)
     print('=' * 52, flush=True)
+
+
+def settled_links():
+    """投递日志里已经处理完的链接（见 SETTLED_STATUSES）。"""
+    done = set()
+    if os.path.isfile(LOG_PATH):
+        with open(LOG_PATH, encoding='utf-8') as f:
+            for ln in f:
+                try:
+                    r = json.loads(ln)
+                except Exception:
+                    continue
+                if r.get('status') in SETTLED_STATUSES and r.get('url'):
+                    done.add(r['url'])
+    return done
+
+
+def load_last_crawl():
+    """最近一次抓取的清单：{'time': ..., 'units': [...], 'links': [...]}；没有返回 None。"""
+    if not os.path.isfile(LAST_CRAWL_PATH):
+        return None
+    try:
+        with open(LAST_CRAWL_PATH, encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
