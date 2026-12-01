@@ -43,7 +43,7 @@ All notable changes to this project are documented here, following [Semantic Ver
 ### 新增
 
 - 采集支持 `--experience`（在校生/应届生）、`--job-type`、`--salary`、`--scale`，与 `--degree` 一样拼进搜索 URL。
-- `profile.json` 新增 `degree_allow` 学历白名单：`intake.py` 能从「不要博士」「本科以上」这类说法里解析，`select.py` 按白名单过滤学历门槛。
+- `profile.json` 新增 `degree_allow` 学历白名单：`intake.py` 能从「不要博士」「本科以上」这类说法里解析，筛选脚本按白名单过滤学历门槛。
 
 ### 优化
 
