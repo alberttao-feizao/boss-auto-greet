@@ -3,6 +3,20 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。<br>
 All notable changes to this project are documented here, following [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] — 2026-12-08
+
+### 修复
+
+- **「大模型算法」漏掉 AI Infra / 具身 / 端侧类岗位。** `core/roles.json` 里 `llm_algo` 的标题规则要求命中「算法 / 研究员 / 科学家 / 工程师」，而 `大模型预训练方向实习生`、`具身大模型 AI Infra 实习生`、`端侧大模型部署实习生`、`AI infra—模型推理加速方向(实习)`、`具身智能实习生` 这些真实在招岗位的标题里一个都不含，被整批漏掉。现在 AI 词组补充 `AI Infra` / `Infra` / `推理加速` / `具身` / `端侧` / `大模型应用`，属性词组补充 `Infra` / `推理加速` / `具身` / `端侧` / `部署` / `方向实习` / `模型机制`。
+
+### 优化
+
+- **「大模型算法」排除词补全。** 加入 `具身` 后，业务、策划、产品岗会被「具身」二字带进来，排除词相应新增 `运营` / `招聘` / `HR` / `人力` / `客服` / `行政` / `采购` / `商业策划` / `策划` / `业务` / `产品实习`。实测 `HR实习生-大模型方向`、`销售运营`、`具身智能数据采集与标注`、`大模型数据实习生-声音` 这类噪声标题仍被挡住。
+
+### 说明
+
+- 规则是全局的：所有岗位方向、所有公司的轮次都按新规则筛选，不区分使用者。
+- 只动了 `core/roles.json` 一个文件，抓取、筛选、投递的代码逻辑与 2.1.0 完全一致。
 ## [2.1.0] — 2026-12-01
 
 ### 新增
@@ -79,6 +93,7 @@ All notable changes to this project are documented here, following [Semantic Ver
 
 ---
 
+[2.1.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.1
 [2.1.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.0
 [2.0.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.0.1
 [2.0.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.0.0
