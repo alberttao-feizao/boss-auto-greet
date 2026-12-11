@@ -7,6 +7,7 @@
 
 import csv
 import json
+import math
 import os
 import time
 import urllib.parse
@@ -156,6 +157,33 @@ def resolve_liepin_filters(degrees=None, experience=None, job_type=None,
     return params
 
 
+def resolve_liepin_filter_passes(degrees=None, experience=None, job_type=None,
+                                 salary=None, scale=None, exclude_headhunter=False,
+                                 job_types=None):
+    """生成猎聘单个 (词/公司, 城市) 单元的抓取子查询序列：[(标签, filters), ...]。
+
+    猎聘的 workYearCode 仅支持单值且同时选校招+实习时若不传该参数会混入大量社招。
+    因此未手动传参且画像同时含 campus 与 intern（不含 social）时，拆成应届生 + 实习生两遍抓取；
+    其余情况保持单遍。
+    """
+    base = resolve_liepin_filters(
+        degrees=degrees,
+        experience=experience,
+        job_type=job_type,
+        salary=salary,
+        scale=scale,
+        exclude_headhunter=exclude_headhunter,
+        job_types=job_types,
+    )
+    ptypes = {x.strip() for x in (job_types or []) if x and x.strip()}
+    if not (experience or job_type) and ptypes == {'campus', 'intern'}:
+        return [
+            ('应届生', {**base, 'workYearCode': '1'}),
+            ('实习生', {**base, 'workYearCode': '2'}),
+        ]
+    return [('', base)]
+
+
 def build_search_url(query, city_code, page=0, filters=None):
     """构造猎聘搜索页 URL（currentPage 从 0 开始）。"""
     qs = [
@@ -218,13 +246,21 @@ def _write_manifest(path, units, links):
         print('[警告] 写入抓取清单失败: %s' % e, flush=True)
 
 
-def _process_cards(cards, file_path, existing_links, csv_writer, run_seen=None):
-    written = skipped = run_dups = 0
+def _process_cards(cards, file_path, existing_links, csv_writer, run_seen=None,
+                   max_items=None, unit_seen=None):
+    written = skipped = run_dups = processed = 0
     for card in cards:
+        if max_items is not None and processed >= max_items:
+            break
         row = card_to_row(card)
         link = row['link']
         if not link:
             continue
+        if unit_seen is not None:
+            if link in unit_seen:
+                continue
+            unit_seen.add(link)
+        processed += 1
         seen_this_run = (run_seen is not None) and (link in run_seen)
         if seen_this_run:
             run_dups += 1
@@ -414,7 +450,7 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
         return 2
 
     extra = extra or {}
-    filters = resolve_liepin_filters(
+    passes = resolve_liepin_filter_passes(
         degrees=degrees,
         experience=extra.get('-e'),
         job_type=extra.get('-j'),
@@ -453,85 +489,110 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
                 existing_links = _load_existing_links(file_path)
 
                 written_unit = 0
-                consecutive_timeout = 0
-                page = 0
+                unit_seen = set()
 
                 with open(file_path, 'a', encoding=ENCODING, newline='') as f:
                     csv_writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
 
-                    while page < MAX_PAGES:
-                        if count_limit and written_unit >= count_limit:
+                    for pass_idx, (pass_label, pass_filters) in enumerate(passes):
+                        if count_limit and len(unit_seen) >= count_limit:
                             print('\n已达到数量限制 %d 条' % count_limit, flush=True)
                             break
 
-                        dp.listen.start('pc-search-job')
-                        try:
-                            if page == 0:
-                                url = build_search_url(term, city_code, page=0, filters=filters)
-                                print('\n[第1页] 访问: %s' % url, flush=True)
-                                dp.get(url)
-                            else:
-                                mode_pg = _advance_page(dp)
-                                if not mode_pg:
-                                    print('\n[第%d页] 页面没有更多分页控件，结束当前批次' % (page + 1), flush=True)
-                                    break
-                                print('\n[第%d页] 触发翻页（%s）...' % (page + 1, mode_pg), flush=True)
-                            cards, pagination, got_packet = _wait_job_cards_ex(dp, timeout=12)
-                        finally:
-                            try:
-                                dp.listen.stop()
-                            except Exception:
-                                pass
-
-                        if liepin_ui.login_lost(dp):
-                            print('[LOGIN_NEEDED] 猎聘抓取途中登录失效，已停止。', flush=True)
-                            _write_manifest(manifest, unit_names, run_seen)
-                            dp.quit()
-                            return 3
-
-                        if liepin_ui.page_risky(dp):
-                            print('[BREAK] 猎聘触发验证码或风控拦截，已停止。', flush=True)
-                            _write_manifest(manifest, unit_names, run_seen)
-                            dp.quit()
-                            return 4
-
-                        if not got_packet:
-                            consecutive_timeout += 1
-                            if consecutive_timeout >= 2:
-                                print('[第%d页] 连续两次未收到搜索响应，结束当前批次' % (page + 1), flush=True)
-                                break
-                            print('[第%d页] 未收到搜索响应，等待后重试当前页...' % (page + 1), flush=True)
-                            sleep_config.sleep('retry')
-                            continue
-
+                        left_passes = len(passes) - pass_idx
+                        pass_budget = math.ceil((count_limit - len(unit_seen)) / left_passes) if count_limit else None
+                        pass_processed = 0
                         consecutive_timeout = 0
-                        if not cards:
-                            print('[第%d页] 接口返回 0 条职位，结束当前批次' % (page + 1), flush=True)
-                            break
+                        page = 0
 
-                        written, skipped, run_dups = _process_cards(
-                            cards, file_path, existing_links, csv_writer, run_seen
-                        )
-                        written_unit += written
-                        total_written += written
-                        total_skipped += skipped
-                        total_run_dups += run_dups
+                        if pass_label:
+                            budget_note = ('，预算 %d 条' % pass_budget) if pass_budget is not None else ''
+                            print('\n[猎聘 · %s] 开始抓取%s' % (pass_label, budget_note), flush=True)
 
-                        print('[第%d页] 获取到 %d 条，写入 %d 条（跳过 %d 条重复）'
-                              % (page + 1, len(cards), written, skipped), flush=True)
+                        while page < MAX_PAGES:
+                            if pass_budget is not None and pass_processed >= pass_budget:
+                                break
 
-                        if should_skip_remaining_pages(len(cards), run_dups):
-                            print('[第%d页] 本页重复率过高，跳过剩余分页' % (page + 1), flush=True)
-                            break
+                            dp.listen.start('pc-search-job')
+                            try:
+                                if page == 0:
+                                    url = build_search_url(term, city_code, page=0, filters=pass_filters)
+                                    print('\n[第1页] 访问: %s' % url, flush=True)
+                                    dp.get(url)
+                                else:
+                                    mode_pg = _advance_page(dp)
+                                    if not mode_pg:
+                                        print('\n[第%d页] 页面没有更多分页控件，结束当前子查询' % (page + 1), flush=True)
+                                        break
+                                    print('\n[第%d页] 触发翻页（%s）...' % (page + 1, mode_pg), flush=True)
+                                cards, pagination, got_packet = _wait_job_cards_ex(dp, timeout=12)
+                            finally:
+                                try:
+                                    dp.listen.stop()
+                                except Exception:
+                                    pass
 
-                        stop, reason = _should_stop_pagination(page, pagination)
-                        if stop:
-                            if reason != '已到末页':
-                                print('[第%d页] %s，结束当前批次' % (page + 1, reason), flush=True)
-                            break
+                            if liepin_ui.login_lost(dp):
+                                print('[LOGIN_NEEDED] 猎聘抓取途中登录失效，已停止。', flush=True)
+                                _write_manifest(manifest, unit_names, run_seen)
+                                dp.quit()
+                                return 3
 
-                        page += 1
-                        sleep_config.sleep('page')
+                            if liepin_ui.page_risky(dp):
+                                print('[BREAK] 猎聘触发验证码或风控拦截，已停止。', flush=True)
+                                _write_manifest(manifest, unit_names, run_seen)
+                                dp.quit()
+                                return 4
+
+                            if not got_packet:
+                                consecutive_timeout += 1
+                                if consecutive_timeout >= 2:
+                                    print('[第%d页] 连续两次未收到搜索响应，结束当前子查询' % (page + 1), flush=True)
+                                    break
+                                print('[第%d页] 未收到搜索响应，等待后重试当前页...' % (page + 1), flush=True)
+                                sleep_config.sleep('retry')
+                                continue
+
+                            consecutive_timeout = 0
+                            if not cards:
+                                print('[第%d页] 接口返回 0 条职位，结束当前子查询' % (page + 1), flush=True)
+                                break
+
+                            before_unit = len(unit_seen)
+                            remaining_budget = (pass_budget - pass_processed) if pass_budget is not None else None
+                            written, skipped, run_dups = _process_cards(
+                                cards, file_path, existing_links, csv_writer, run_seen,
+                                max_items=remaining_budget, unit_seen=unit_seen,
+                            )
+                            delta = len(unit_seen) - before_unit
+                            pass_processed += delta
+                            written_unit += written
+                            total_written += written
+                            total_skipped += skipped
+                            total_run_dups += run_dups
+
+                            print('[第%d页] 获取到 %d 条，纳入 %d 条（新写 %d 条，跳过 %d 条重复）'
+                                  % (page + 1, len(cards), delta, written, skipped), flush=True)
+
+                            if pass_budget is not None and pass_processed >= pass_budget:
+                                print('[已达子批上限 %d 条]' % pass_budget, flush=True)
+                                break
+
+                            if should_skip_remaining_pages(len(cards), run_dups):
+                                print('[第%d页] 本页重复率过高，跳过剩余分页' % (page + 1), flush=True)
+                                break
+
+                            stop, reason = _should_stop_pagination(page, pagination)
+                            if stop:
+                                if reason != '已到末页':
+                                    print('[第%d页] %s，结束当前子查询' % (page + 1, reason), flush=True)
+                                break
+
+                            page += 1
+                            sleep_config.sleep('page')
+
+                        if pass_idx + 1 < len(passes) and (not count_limit or len(unit_seen) < count_limit):
+                            sleep_config.sleep('page')
 
                 if with_detail and written_unit > 0:
                     _backfill_details(dp, file_path, sleep_config, liepin_ui)

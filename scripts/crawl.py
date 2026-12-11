@@ -119,6 +119,8 @@ def main():
             auto_note = '（按身份自动带上 workYearCode=1 应届生）'
         elif set(eff_job_types) == {'intern'}:
             auto_note = '（按身份自动带上 workYearCode=2 实习生）'
+        elif set(eff_job_types) == {'campus', 'intern'}:
+            auto_note = '（按身份自动拆成 workYearCode=1 应届生 + workYearCode=2 实习生两轮抓取）'
     if args.experience:
         extra['-e'] = [x.strip() for x in args.experience.split(',') if x.strip()]
     if args.job_type:

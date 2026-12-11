@@ -15,9 +15,11 @@ from liepin_crawler import (
     card_to_row,
     clean_job_url,
     normalize_degree,
+    resolve_liepin_filter_passes,
     resolve_liepin_filters,
 )
 from liepin_crawler.crawler import (
+    _process_cards,
     _should_stop_pagination,
     _wait_job_cards,
     _wait_job_cards_ex,
@@ -255,6 +257,40 @@ class MultiPlatformFlowTest(unittest.TestCase):
 
         f_intern = resolve_liepin_filters(job_types=['intern'])
         self.assertEqual(f_intern.get('workYearCode'), '2')
+
+    def test_resolve_liepin_filter_passes_dual_query(self):
+        passes = resolve_liepin_filter_passes(job_types=['campus', 'intern'])
+        self.assertEqual([lbl for lbl, _ in passes], ['应届生', '实习生'])
+        self.assertEqual([flt['workYearCode'] for _, flt in passes], ['1', '2'])
+
+        # 含社招、单选或手动传参均保持单遍
+        self.assertEqual(len(resolve_liepin_filter_passes(job_types=['campus'])), 1)
+        self.assertEqual(len(resolve_liepin_filter_passes(job_types=['campus', 'social'])), 1)
+        self.assertEqual(len(resolve_liepin_filter_passes(experience=['1-3年'], job_types=['campus', 'intern'])), 1)
+
+    def test_process_cards_strict_count_cap(self):
+        import csv
+        import io
+
+        cards = [
+            {'job': {'jobId': str(1000 + i), 'jobKind': '2', 'title': f'AI岗位{i}', 'dq': '深圳'}}
+            for i in range(42)
+        ]
+        # 1) 冷 CSV：42 条整页在 max_items=15 时只写 15 条
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=['link', '职位', '城市', '区域', '商圈', '地址', '公司', '薪资', '经验', '学历', '领域', '性质', '规模', '技能标签', '福利标签', '位置', '岗位要求和职责', '公司信息', '已失效', '代招', 'HR活跃度', 'HR在线', 'HR职位', 'HR姓名', 'HR公司'])
+        existing = set()
+        unit_seen = set()
+        run_seen = set()
+        w, s, _d = _process_cards(cards, 'dummy.csv', existing, writer, run_seen, max_items=15, unit_seen=unit_seen)
+        self.assertEqual((w, s, len(unit_seen), len(run_seen)), (15, 0, 15, 15))
+
+        # 2) 热 CSV（前 10 条已在旧文件里）：max_items=15 只处理 15 条（写 5 条 + 跳过 10 条）
+        existing_hot = {f'https://www.liepin.com/job/{1000 + i}.shtml' for i in range(10)}
+        unit_seen2 = set()
+        run_seen2 = set()
+        w2, s2, _d2 = _process_cards(cards, 'dummy.csv', existing_hot, writer, run_seen2, max_items=15, unit_seen=unit_seen2)
+        self.assertEqual((w2, s2, len(unit_seen2), len(run_seen2)), (5, 10, 15, 15))
 
 
 class _Pkt:

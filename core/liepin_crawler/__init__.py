@@ -9,6 +9,7 @@ from .crawler import (
     clean_job_url,
     crawl_cli,
     normalize_degree,
+    resolve_liepin_filter_passes,
     resolve_liepin_filters,
 )
 
@@ -19,5 +20,6 @@ __all__ = [
     'clean_job_url',
     'crawl_cli',
     'normalize_degree',
+    'resolve_liepin_filter_passes',
     'resolve_liepin_filters',
 ]

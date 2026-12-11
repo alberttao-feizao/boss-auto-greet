@@ -8,7 +8,7 @@ All notable changes to this project are documented here, following [Semantic Ver
 ### 修复
 
 - **猎聘翻页在第 1 页提前中断。** 实网排查确认猎聘搜索页同时存在 v2 登录态分栏容器（滚动 `#lp-search-job-list` 触发哨兵加载下一页）与 v1 分页条（点击 `.list-pagination-box .ant-pagination-next`），URL 上的 `currentPage` 无法驱动翻页且 `hasNext` 恒为 `False`。现改为按页面实际 DOM 分派翻页动作，移除 `hasNext is False` 终止条件并校验返回的 `currentPage` 前进。
-- **「校招 + 实习」画像在猎聘源头漏掉全部实习岗。** `crawl.py` 按 BOSS 口径自动推断的 `['在校生', '应届生']` 会触发猎聘 `workYearCode=1`（仅应届生），把实习岗全部滤掉。现改为按 `job_types` 映射：仅校招传 `1`、仅实习传 `2`、兼有时不写 `workYearCode`，留给 `shortlist.py` 精筛。
+- **「校招 + 实习」源头降噪与 `--count` 严格封顶。** `crawl.py` 按 BOSS 口径自动推断的 `['在校生', '应届生']` 此前会把猎聘 `workYearCode` 设为 `1` 而漏掉实习岗，若改回不传又会混入大量 3-5 年以上社招噪声。现对猎聘「校招 + 实习」自动拆成 `workYearCode=1`（应届生）+ `workYearCode=2`（实习生）两轮定向抓取；同时 `_process_cards` 支持页内精确截断与按子查询动态平分结转配额，严格封住 `--count` 上限。
 - **猎聘空页重试跳过当前页。** `_wait_job_cards_ex` 区分超时未收到包（保留当前页码重试）与接口明确返回空列表（直接结束），并兼容 `str` / `bytes` 响应体解析。
 - **`intake.py` 平台与排除词误判。** 去掉裸词「都投」触发双平台（「校招和实习都投」不再误判），并在排除项循环过滤平台名（「不要猎聘 / 不投 BOSS」不再写进 `exclude_companies`）。
 - **`run.py` 平台优先级与默认选项。** `profile['platforms']` 现在优先于未完成的旧 `state['platforms']`（修改画像平台后会正确重开一轮）；交互式菜单取消默认 1（BOSS），空回车时提示重新选择。

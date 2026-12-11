@@ -275,7 +275,7 @@ boss-auto-greet/
 
 修复：
 - **猎聘翻页在第 1 页就会提前中断。** 实网验证表明猎聘搜索页同时存在 v2 登录态分栏容器（滚动 `#lp-search-job-list` 触发 `onReachEnd`）与 v1 分页条（点击 `.list-pagination-box .ant-pagination-next`），URL 上的 `currentPage` 无法驱动翻页，且接口 `hasNext` 恒为 `False`。现改为按页面实际 DOM 分派翻页动作，去掉 `hasNext is False` 终止条件，并校验返回 `currentPage` 前进。
-- **「校招 + 实习」画像在猎聘源头漏掉全部实习岗。** BOSS 自动推断的 `['在校生', '应届生']` 会把猎聘 `workYearCode` 设成 `1`（仅应届生），把实习岗全部挡在外面。现改为按画像 `job_types` 映射：仅校招传 `1`、仅实习传 `2`、两者兼有时不传 `workYearCode`，交由 `shortlist.py` 精筛。
+- **「校招 + 实习」猎聘降噪与 `--count` 严格封顶。** 猎聘同时选校招与实习时自动拆成 `workYearCode=1`（应届生）与 `workYearCode=2`（实习生）两轮定向抓取，大幅降低社招噪声；同时支持页内截断与配额结转，严格封住 `--count` 上限。
 - **猎聘空页重试跳过当前页。** 区分「超时未收到搜索包（保留页码重试）」与「接口明确返回空列表（直接结束）」，同时兼容 `str` / `bytes` 响应体。
 - **`intake.py` 误判裸词「都投」与排除词污染。** 「校招和实习都投」不再误触发双平台，「不要猎聘 / 不投 BOSS」不再写进 `exclude_companies`。
 - **`run.py` 状态优先级倒置与默认选项。** `profile['platforms']` 现在优先于未完成的旧 `state['platforms']`（修改画像平台后能正确重开一轮）；交互菜单去掉默认 1，空输入改为重新提示。
