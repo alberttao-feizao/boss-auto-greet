@@ -163,6 +163,8 @@ def parse_text(text):
                 ex_keywords.append(word)
         elif word in env.CITY_LIST:
             continue
+        elif re.fullmatch(r'(boss|boss直聘|zhipin|直聘|猎聘|猎聘网|liepin)(平台|网)?', word, re.I):
+            continue
         elif re.fullmatch(r'(博士|硕士|研究生|本科|大专|专科)(生|学历)?', word):
             continue  # 学历门槛单独解析（degree_allow），不算排除公司
         elif word and word not in ex_companies:
@@ -176,7 +178,7 @@ def parse_text(text):
 
     # ── 投递平台（未提及时留空，执行 run.py 时再由用户选择）
     plats = []
-    if re.search(r'两个平台|全平台|都投|boss.{0,4}猎聘|猎聘.{0,4}boss', t_clean, re.I):
+    if re.search(r'两个都投|两个平台|全平台|双平台|(?:两个|双|全|两)平台.{0,4}都投|boss.{0,6}猎聘|猎聘.{0,6}boss', t_clean, re.I):
         plats = list(env.PLATFORMS)
     else:
         if re.search(r'boss|zhipin|直聘', t_clean, re.I):

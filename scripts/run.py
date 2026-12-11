@@ -82,15 +82,15 @@ def resolve_platforms(args, profile, state):
             return None, 2
         return plats, 0
 
-    # 同一轮未完成且未 --restart 时沿用已选平台，避免预览确认或中断续跑时反复询问
+    prof_plats = env.parse_platforms((profile or {}).get('platforms'))
+    if prof_plats:
+        return prof_plats, 0
+
+    # 画像未指定平台时，同一轮未完成且未 --restart 沿用已选平台，避免预览确认或中断续跑时反复追问
     if state is not None and not getattr(args, 'restart', False) and not state.get('done'):
         saved = env.parse_platforms(state.get('platforms'))
         if saved:
             return saved, 0
-
-    prof_plats = env.parse_platforms((profile or {}).get('platforms'))
-    if prof_plats:
-        return prof_plats, 0
 
     if _is_interactive():
         env.hr('选择投递平台')
@@ -100,7 +100,7 @@ def resolve_platforms(args, profile, state):
         print('  q. 退出', flush=True)
         while True:
             try:
-                ans = input('\n请选择投递平台 [1/2/3]（默认 1）: ').strip()
+                ans = input('\n请选择投递平台 [1/2/3]: ').strip()
             except KeyboardInterrupt:
                 print('\n已取消。', flush=True)
                 return None, 0
@@ -112,7 +112,8 @@ def resolve_platforms(args, profile, state):
             if ans.lower() in ('q', 'quit', 'exit'):
                 return None, 0
             if not ans:
-                return ['boss'], 0
+                print('  请输入 1 / 2 / 3（或 q 退出）。', flush=True)
+                continue
             plats = env.parse_platforms(ans)
             if plats:
                 return plats, 0

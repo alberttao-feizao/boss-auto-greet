@@ -95,17 +95,30 @@ def main():
         print('[提示] 没设置城市，按主要城市逐个跑：%s' % '、'.join(cities), flush=True)
         print('       想收窄: python scripts/intake.py --set cities=A城,B城', flush=True)
 
+    plats = env.parse_platforms(args.platform)
+    if len(plats) != 1:
+        print('[ERROR] crawl.py 每次只抓单个平台（可选 boss 或 liepin），收到: %s' % args.platform, flush=True)
+        return 2
+    platform = plats[0]
+
     extra = {}
     auto_note = ''
-    if not args.experience and not args.job_type:
-        # 没有手动指定时，按身份推断：只要校招 → 在校生/应届生；只要实习 → 实习
-        auto = env.crawl_filters(profile)
-        if auto.get('experience'):
-            args.experience = ','.join(auto['experience'])
-        if auto.get('job_type'):
-            args.job_type = ','.join(auto['job_type'])
-        if auto:
-            auto_note = '（按身份自动带上）'
+    manual_exp_or_type = bool(args.experience or args.job_type)
+    eff_job_types = env.effective_job_types(profile)
+    if not manual_exp_or_type:
+        if platform == 'boss':
+            # BOSS 规则：只要校招 → 在校生/应届生；只要实习 → 实习
+            auto = env.crawl_filters(profile)
+            if auto.get('experience'):
+                args.experience = ','.join(auto['experience'])
+            if auto.get('job_type'):
+                args.job_type = ','.join(auto['job_type'])
+            if auto:
+                auto_note = '（按身份自动带上）'
+        elif set(eff_job_types) == {'campus'}:
+            auto_note = '（按身份自动带上 workYearCode=1 应届生）'
+        elif set(eff_job_types) == {'intern'}:
+            auto_note = '（按身份自动带上 workYearCode=2 实习生）'
     if args.experience:
         extra['-e'] = [x.strip() for x in args.experience.split(',') if x.strip()]
     if args.job_type:
@@ -125,12 +138,6 @@ def main():
     argv, mode = built
     argv += ['--manifest', env.LAST_CRAWL_PATH]
 
-    plats = env.parse_platforms(args.platform)
-    if len(plats) != 1:
-        print('[ERROR] crawl.py 每次只抓单个平台（可选 boss 或 liepin），收到: %s' % args.platform, flush=True)
-        return 2
-    platform = plats[0]
-
     env.hr('开始抓岗位')
     print('平台  : %s' % env.platform_label(platform), flush=True)
     print('模式  : %s' % ('公司定向' if mode == 'company' else '关键词搜索'), flush=True)
@@ -139,8 +146,9 @@ def main():
     print('上限  : 每项每城 %d 条' % count, flush=True)
     print('详情  : %s' % ('是' if detail else '否'), flush=True)
     print('学历  : %s' % ('/'.join(degrees) if degrees else '不限'), flush=True)
-    if extra:
-        print('附加  : %s%s' % (' '.join('%s=%s' % (k, '/'.join(v)) for k, v in extra.items()), auto_note), flush=True)
+    if extra or auto_note:
+        extra_str = ' '.join('%s=%s' % (k, '/'.join(v)) for k, v in extra.items())
+        print('附加  : %s%s' % (extra_str, auto_note), flush=True)
     print('预计  : 约 %d 分钟' % max(2, len(cities) * len(companies or keywords) // 3), flush=True)
 
     if platform == 'liepin':
@@ -156,6 +164,7 @@ def main():
             extra=extra,
             exclude_headhunter=bool(profile.get('exclude_headhunter')),
             manifest=env.LAST_CRAWL_PATH,
+            job_types=None if manual_exp_or_type else eff_job_types,
         )
         print('[DONE] 抓取结束，退出码 %s' % code, flush=True)
         return code

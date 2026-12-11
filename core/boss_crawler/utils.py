@@ -77,6 +77,11 @@ def login_cmd(platform='boss'):
     return _render_py_cmd(os.path.join(_USER_SCRIPTS, 'login.py'), ('--platform', platform))
 
 
+def user_script_cmd(script, *args):
+    """拼一条 `python <scripts/里的真实脚本> <参数…>`，路径按当前工作目录算。"""
+    return _render_py_cmd(os.path.join(_USER_SCRIPTS, script), args)
+
+
 # ==================== 参数展开 ====================
 
 def _expand_arg(value):

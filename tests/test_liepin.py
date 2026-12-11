@@ -17,7 +17,12 @@ from liepin_crawler import (
     normalize_degree,
     resolve_liepin_filters,
 )
-from liepin_crawler.crawler import _wait_job_cards, _write_manifest
+from liepin_crawler.crawler import (
+    _should_stop_pagination,
+    _wait_job_cards,
+    _wait_job_cards_ex,
+    _write_manifest,
+)
 
 intake = _setup.load_script('intake')
 shortlist = _setup.load_script('shortlist')
@@ -160,6 +165,25 @@ class MultiPlatformFlowTest(unittest.TestCase):
         got3, _ = intake.parse_text('校招，深圳，AI应用开发，只会 Python')
         self.assertNotIn('platforms', got3)
 
+        # 「校招和实习都投」「北京上海都投」不能因裸词「都投」误判成双平台
+        got4, _ = intake.parse_text('我是2027届，校招和实习都投，北京，AI产品经理')
+        self.assertNotIn('platforms', got4)
+
+        got5, _ = intake.parse_text('校招，北京上海都投，AI产品经理')
+        self.assertNotIn('platforms', got5)
+
+        # 「不要猎聘 / 不投BOSS」不能污染 exclude_companies
+        got6, _ = intake.parse_text('2027届，校招，北京，AI产品经理，不要猎聘，只投BOSS')
+        self.assertEqual(got6['platforms'], ['boss'])
+        self.assertNotIn('exclude_companies', got6)
+
+        got7, _ = intake.parse_text('社招，上海，会计，不投BOSS，只要猎聘')
+        self.assertEqual(got7['platforms'], ['liepin'])
+        self.assertNotIn('exclude_companies', got7)
+
+        got8, _ = intake.parse_text('校招，深圳，AI产品经理，两个都投')
+        self.assertEqual(got8['platforms'], ['boss', 'liepin'])
+
     def test_build_units_multi_platform(self):
         p = dict(env.PROFILE_DEFAULTS)
         p['directions'] = ['AI产品经理']
@@ -197,6 +221,40 @@ class MultiPlatformFlowTest(unittest.TestCase):
         )
         self.assertEqual(plats2, ['liepin'])
         self.assertEqual(code2, 0)
+
+        # 画像改了平台时必须优先于未完成的旧 state，触发重开一轮
+        p_both = dict(env.PROFILE_DEFAULTS)
+        p_both['platforms'] = ['boss', 'liepin']
+        plats3, code3 = run.resolve_platforms(
+            args_empty,
+            p_both,
+            {'platforms': ['liepin'], 'done': False},
+        )
+        self.assertEqual(plats3, ['boss', 'liepin'])
+        self.assertEqual(code3, 0)
+
+    def test_resolve_platforms_interactive_no_default_boss(self):
+        args = argparse.Namespace(platforms=None, restart=False)
+        p = dict(env.PROFILE_DEFAULTS)
+        with mock.patch.object(run, '_is_interactive', return_value=True):
+            with mock.patch('builtins.input', side_effect=['', '2']):
+                plats, code = run.resolve_platforms(args, p, None)
+        self.assertEqual(plats, ['liepin'])
+        self.assertEqual(code, 0)
+
+    def test_resolve_liepin_filters_campus_and_intern(self):
+        # 校招 + 实习兼有：不能把 workYearCode 写成 1，否则会漏掉全部实习岗
+        f_both = resolve_liepin_filters(
+            experience=['在校生', '应届生'],
+            job_types=['campus', 'intern'],
+        )
+        self.assertNotIn('workYearCode', f_both)
+
+        f_campus = resolve_liepin_filters(job_types=['campus'])
+        self.assertEqual(f_campus.get('workYearCode'), '1')
+
+        f_intern = resolve_liepin_filters(job_types=['intern'])
+        self.assertEqual(f_intern.get('workYearCode'), '2')
 
 
 class _Pkt:
@@ -255,6 +313,65 @@ class LiepinSearchPacketTest(unittest.TestCase):
             data = json.load(f)
         self.assertEqual(data['platform'], 'liepin')
         self.assertEqual(len(data['links']), 1)
+
+    def test_wait_job_cards_ex_str_bytes_and_empty_distinction(self):
+        payload = json.dumps({
+            'flag': 1,
+            'data': {'data': {'jobCardList': []}, 'pagination': {'totalPage': 0}},
+        })
+        dp_str = _FakeDP([_Pkt(payload)])
+        cards, pag, got = _wait_job_cards_ex(dp_str, timeout=1)
+        self.assertTrue(got)
+        self.assertEqual(cards, [])
+
+        dp_bytes = _FakeDP([_Pkt(payload.encode('utf-8'))])
+        cards2, _pag2, got2 = _wait_job_cards_ex(dp_bytes, timeout=1)
+        self.assertTrue(got2)
+        self.assertEqual(cards2, [])
+
+        dp_timeout = _FakeDP([])
+        _c3, _p3, got3 = _wait_job_cards_ex(dp_timeout, timeout=0.2)
+        self.assertFalse(got3)
+
+    def test_should_stop_pagination(self):
+        # hasNext=False 但仍在第 1 页且 totalPage=10 → 继续翻页
+        stop0, _ = _should_stop_pagination(0, {'currentPage': 0, 'totalPage': 10, 'hasNext': False})
+        self.assertFalse(stop0)
+
+        # 期望第 2 页（page=1）但返回仍是 currentPage=0 → 停止，防止重复抓第 1 页
+        stop_stuck, _ = _should_stop_pagination(1, {'currentPage': 0, 'totalPage': 10, 'hasNext': False})
+        self.assertTrue(stop_stuck)
+
+        # 到达末页
+        stop_end, _ = _should_stop_pagination(9, {'currentPage': 9, 'totalPage': 10, 'hasNext': False})
+        self.assertTrue(stop_end)
+
+    def test_im_or_toast_confirmed_requires_new_or_toast(self):
+        class _FakeEl:
+            def __init__(self, displayed=True):
+                self.states = mock.Mock(is_displayed=displayed)
+
+        class _FakePage:
+            def __init__(self, hits):
+                self.hits = hits
+
+            def ele(self, sel, timeout=None):
+                return self.hits.get(sel)
+
+        # 点击前已有常驻可见 IM 容器，点击后没有新弹窗或成功提示 → 不能误判为已发送
+        dp_same = _FakePage({'css:[class*="im-chat"]': _FakeEl(True)})
+        self.assertFalse(liepin_ui.im_or_toast_confirmed(dp_same, had_im_before=True))
+
+        # 隐藏的 IM 容器不算可见
+        dp_hidden = _FakePage({'css:[class*="im-chat"]': _FakeEl(False)})
+        self.assertFalse(liepin_ui.im_or_toast_confirmed(dp_hidden, had_im_before=False))
+
+        # 出现成功 Toast → 确认
+        dp_toast = _FakePage({
+            'css:[class*="im-chat"]': _FakeEl(True),
+            'css:.ant-message-success': _FakeEl(True),
+        })
+        self.assertTrue(liepin_ui.im_or_toast_confirmed(dp_toast, had_im_before=True))
 
 
 if __name__ == '__main__':

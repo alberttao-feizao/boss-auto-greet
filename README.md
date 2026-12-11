@@ -3,7 +3,7 @@
 </div>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.2.2-4F8CFF?style=flat-square" alt="Version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.2.3-4F8CFF?style=flat-square" alt="Version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EA043?style=flat-square" alt="License"></a>
   <a href="requirements.txt"><img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square" alt="Python"></a>
   <a href="https://github.com/alberttao-feizao/boss-auto-greet/actions/workflows/ci.yml"><img src="https://github.com/alberttao-feizao/boss-auto-greet/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -18,15 +18,15 @@
 
 | 中文 | English |
 |:---|:---|
-| 这个仓库是一个 **Skill**，给 AI Agent 用的。装进 WorkBuddy、Claude Code、Code Blocks 这类支持 Skill 的 Agent 之后，你跟它说清楚想找什么工作，并在执行时选择要投递的平台（**BOSS 直聘**、**猎聘**，或两个都投），它就会自动按条件筛岗位，然后一个一个点「立即沟通 / 聊一聊 / 投简历」。 | This repo is a **Skill** for AI agents. Install it in WorkBuddy, Claude Code, Code Blocks — anything that supports Skills — tell the agent what kind of job you want, pick your target platforms at runtime (**BOSS Zhipin**, **Liepin**, or both), and it filters postings against your conditions and sends greetings on each match. |
+| 这个仓库是一个 **Skill**，给 AI Agent 用的。装进 WorkBuddy、Claude Code、Code Blocks 这类支持 Skill 的 Agent 之后，你跟它说清楚想找什么工作、想投哪些平台（**BOSS 直聘** / **猎聘**，可多选，也可执行时再选），它就会自动按条件筛岗位，然后一个一个点「立即沟通 / 聊一聊 / 投简历」。 | This repo is a **Skill** for AI agents. Install it in WorkBuddy, Claude Code, Code Blocks — anything that supports Skills — tell the agent what kind of job you want and which platforms to use (**BOSS Zhipin**, **Liepin**, or both; or pick at runtime), and it filters postings against your conditions and sends greetings on each match. |
 | 它能听懂很随意的一句话，比如「我是 2027 届，校招为主，在深圳和上海找 AI 应用开发，只会 Python，实习 350 一天以上，两个平台都投」。说完它会先把拆出来的条件念给你确认，再往下走。 | It understands plain speech: *"I graduate in 2027, mostly campus recruiting, looking for AI application roles in Shenzhen and Shanghai, I only know Python, 350+ a day for internships, both platforms."* It reads the parsed conditions back to you before doing anything else. |
-| 招呼语用的是你自己在 BOSS 里配好的那条，发出去的就是你自己写的那句话。整个流程只做两件事：把符合你条件的岗位找出来，把招呼发出去。 | The greeting it sends is the one you configured in BOSS — your own words. The whole pipeline does exactly two things: find the jobs that match your conditions, and send the greeting. |
+| 招呼语用的是你自己在对应平台（BOSS / 猎聘）里配好的那条，发出去的就是你自己写的那句话。整个流程只做两件事：把符合你条件的岗位找出来，把招呼发出去。 | The greeting it sends is the one you configured in BOSS / Liepin — your own words. The whole pipeline does exactly two things: find the jobs that match your conditions, and send the greeting. |
 
 ## 功能效果 / What it does
 
 | 中文 | English |
 |:---|:---|
-| **爬完一批就投一批**<br>按「一个方向或一个公司 × 一个城市」分批，每批抓完立刻筛、立刻发，再接着抓下一批。第一封招呼几分钟内就能发出去。 | **Sends as it crawls.**<br>Work is split into batches of one role or company per city. Each batch is crawled, filtered and sent before the next one starts, so the first greeting goes out within minutes. |
+| **爬完一批就投一批**<br>按「一个平台 × 一个方向或一个公司 × 一个城市」分批，每批抓完立刻筛、立刻发，再接着抓下一批。第一封招呼几分钟内就能发出去。 | **Sends as it crawls.**<br>Work is split into batches of one platform, one role or company, and one city. Each batch is crawled, filtered and sent before the next one starts, so the first greeting goes out within minutes. |
 | **常用岗位内置搜索词**<br>产品经理、会计、后端开发、AI 应用开发等 29 个岗位都配好了搜索词和标题规则。细分方向会自动拼词：说「AI 产品经理」，它搜「AI 产品」。 | **Built-in role vocabulary.**<br>29 common roles come with search terms and title rules. Modifiers compose automatically: say "AI product manager" and it searches "AI product". |
 | **按你的底线筛**<br>薪资低于底线、JD 里点名要求你不会的语言、你不想投的公司和类型，都会被滤掉，不进清单。 | **Filters on your floors.**<br>Below your salary floor, JD explicitly requires a language you don't have, a company or keyword you excluded — filtered out before you ever see it. |
 | **发送前先给你看清单**<br>公司、职位、城市、薪资、类型列成一张表，你确认了它才开始点。 | **Shows you the shortlist first.**<br>Company, title, city, salary and job type in one table. Nothing gets clicked until you approve. |
@@ -68,9 +68,9 @@
 |:---|:---|
 | **1. 它先问你六个问题**<br>身份（校招、社招还是实习，哪一届）、城市、方向、会哪些语言、薪资底线，以及投哪些平台（BOSS 直聘 / 猎聘，可多选）。没要求的说「都可以」。 | **1. It asks you six things**<br>Status (campus, experienced or intern, and which year), cities, role direction, languages you know, salary floor — and which platforms to use (**BOSS Zhipin**, **Liepin**, or both). Say "anything goes" for what you don't care about. |
 | **2. 把搜索词念给你确认**<br>比如你说「AI 产品经理」，它会告诉你准备搜「AI 产品」、标题要含哪些词。规则不合意，当场就能改。 | **2. It reads the search plan back**<br>Say "AI product manager" and it tells you it will search "AI product" and which words a title must contain. Ask it to adjust anything before it starts. |
-| **3. 选择平台并扫码登录**<br>执行时选择在 BOSS 直聘、猎聘，或两个平台同时投递；按提示扫一次就行，会话留在本地，以后运行无需重复扫码。 | **3. Pick platforms & scan QR code**<br>Choose BOSS Zhipin, Liepin, or both at runtime, then log in once. The session stays on your machine for future runs. |
-| **4. 抓一批、筛一批、把清单列给你看**<br>一个方向或一个公司、一个城市，就是一批。公司、职位、城市、薪资列成一张表。第一批会停下来等你点头；想每批都确认也可以。 | **4. It crawls, filters and shows one batch**<br>One role or company in one city is one batch, shown as a table of company, title, city and salary. The first batch waits for your approval; you can also ask to approve every batch. |
-| **5. 发出这一批，接着抓下一批**<br>用的是你在 BOSS 里设好的那条招呼语，原文发出。确认过第一批之后，后面的批次会自动接着来。 | **5. It sends that batch, then moves on**<br>Sending the exact greeting you set in BOSS, word for word. Once the first batch is approved, the rest continue automatically. |
+| **3. 扫码登录所选平台**<br>按你选择的平台（BOSS 直聘、猎聘，或两个平台）提示扫码一次就行，会话留在本地，以后运行无需重复扫码。 | **3. Scan QR code to log in**<br>Log in once for each selected platform (BOSS Zhipin, Liepin, or both). Sessions stay on your machine for future runs. |
+| **4. 抓一批、筛一批、把清单列给你看**<br>一个平台、一个方向或一个公司、一个城市，就是一批。平台、公司、职位、城市、薪资列成一张表。第一批会停下来等你点头；想每批都确认也可以。 | **4. It crawls, filters and shows one batch**<br>One platform, one role or company, and one city is one batch, shown as a table of platform, company, title, city and salary. The first batch waits for your approval; you can also ask to approve every batch. |
+| **5. 发出这一批，接着抓下一批**<br>用的是你在 BOSS / 猎聘里设好的那条招呼语，原文发出。确认过第一批之后，后面的批次会自动接着来。 | **5. It sends that batch, then moves on**<br>Sending the exact greeting you set in BOSS / Liepin, word for word. Once the first batch is approved, the rest continue automatically. |
 
 ### 第一次用之前，建议先做两件事 / Two things to do first
 

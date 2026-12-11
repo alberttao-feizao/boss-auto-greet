@@ -22,7 +22,7 @@
   <circle cx="1080" cy="40" r="260" fill="url(#glow)"/>
   <rect x="0" y="0" width="1200" height="3" fill="url(#accent)"/>
 
-  <text x="72" y="92" font-family="'SF Mono','JetBrains Mono',Consolas,monospace" font-size="14" font-weight="600" letter-spacing="3.2" fill="#6B8AC9">AGENT SKILL · v2.1.0</text>
+  <text x="72" y="92" font-family="'SF Mono','JetBrains Mono',Consolas,monospace" font-size="14" font-weight="600" letter-spacing="3.2" fill="#6B8AC9">AGENT SKILL · v2.2.3</text>
 
   <text x="72" y="158" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="58" font-weight="700" letter-spacing="-1.4" fill="#FFFFFF">boss-auto-greet</text>
 

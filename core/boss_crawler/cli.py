@@ -6,15 +6,12 @@
 
 import argparse
 
-from .utils import entry_cmd
+from .utils import user_script_cmd
 
 
 def parse_args():
     """解析命令行参数"""
-    # 示例里的路径按 cwd 算（entry_cmd），不写死。从仓库根目录跑 --help 时，写死的
-    # `python boss_post_interactive.py …` 这七行没有一行粘得动 —— 而 references/cli.md 恰恰
-    # 是教人从根目录跑的。
-    entry = entry_cmd()
+    entry = user_script_cmd('crawl.py')
     parser = argparse.ArgumentParser(
         description='BOSS直聘岗位爬取工具 - 支持命令行参数非交互式运行',
         formatter_class=argparse.RawDescriptionHelpFormatter,

@@ -209,21 +209,60 @@ def classify_button(text):
     return 'none'
 
 
-def im_or_toast_confirmed(dp):
-    """点击后探测是否弹出 IM 聊天气泡/抽屉或出现投递成功提示。"""
-    selectors = (
-        'css:[class*="im-chat"]',
-        'css:[class*="chat-drawer"]',
-        'css:[class*="im-panel"]',
-        'css:.ant-message-success',
-        'xpath://*[contains(text(),"已投递") or contains(text(),"投递成功") or contains(text(),"沟通成功") or contains(text(),"招呼已发送")]',
-    )
-    for sel in selectors:
+IM_SELECTORS = (
+    'css:[class*="im-chat"]',
+    'css:[class*="chat-drawer"]',
+    'css:[class*="im-panel"]',
+)
+TOAST_SELECTORS = (
+    'css:.ant-message-success',
+    'xpath://*[contains(text(),"已投递") or contains(text(),"投递成功") or contains(text(),"沟通成功") or contains(text(),"招呼已发送")]',
+)
+
+
+def _is_visible(el):
+    """兼容 DrissionPage 元素对象与测试桩的可见性判断。"""
+    if not el:
+        return False
+    states = getattr(el, 'states', None)
+    if states is not None and hasattr(states, 'is_displayed'):
         try:
-            if dp.ele(sel, timeout=0.5):
+            return bool(states.is_displayed)
+        except Exception:
+            return True
+    return True
+
+
+def has_visible_im(dp):
+    """当前页面是否存在可见的 IM 聊天窗口或抽屉。"""
+    for sel in IM_SELECTORS:
+        try:
+            el = dp.ele(sel, timeout=0.4)
+            if _is_visible(el):
                 return True
         except Exception:
             continue
+    return False
+
+
+def has_success_toast(dp):
+    """当前页面是否出现可见的投递/沟通成功提示。"""
+    for sel in TOAST_SELECTORS:
+        try:
+            el = dp.ele(sel, timeout=0.4)
+            if _is_visible(el):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def im_or_toast_confirmed(dp, had_im_before=False):
+    """点击后探测是否新弹出可见 IM 窗口或出现投递成功提示。"""
+    if has_success_toast(dp):
+        return True
+    if not had_im_before and has_visible_im(dp):
+        return True
     return False
 
 

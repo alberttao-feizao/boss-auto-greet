@@ -58,7 +58,7 @@ def probe(dp):
     url = dp.url or ''
     in_login = ('/web/user/' in url) or ('login' in url.lower())
     try:
-        has_btn = bool(dp.ele('xpath://*[contains(@class,"header-login-btn")]'))
+        has_btn = bool(dp.ele('xpath://*[contains(@class,"header-login-btn")]', timeout=0.6))
     except Exception:
         has_btn = False
     names = _cookie_names(dp)

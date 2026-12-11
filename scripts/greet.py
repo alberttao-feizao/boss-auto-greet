@@ -174,14 +174,15 @@ def _handle_liepin(dp, job, url, langs, dry_run):
         if not el:
             print('  失败: 按钮消失', flush=True)
             return 'failed', None
+        had_im = liepin_ui.has_visible_im(dp)
         el.click()
         time.sleep(2.6)
-        confirmed = liepin_ui.im_or_toast_confirmed(dp)
+        confirmed = liepin_ui.im_or_toast_confirmed(dp, had_im_before=had_im)
         liepin_ui.close_popup(dp)
         time.sleep(1.4)
 
         after = liepin_ui.button_text(dp)
-        sent = (liepin_ui.classify_button(after) == 'already') or (after and after != txt) or confirmed
+        sent = (liepin_ui.classify_button(after) == 'already') or confirmed
         if sent:
             print('  已发送（按钮/状态: %s）' % (after or '弹窗确认'), flush=True)
             status = 'sent'

@@ -111,7 +111,8 @@ def card_to_row(card):
 
 
 def resolve_liepin_filters(degrees=None, experience=None, job_type=None,
-                           salary=None, scale=None, exclude_headhunter=False):
+                           salary=None, scale=None, exclude_headhunter=False,
+                           job_types=None):
     """把通用筛选条件翻译为猎聘 URL 查询参数。
 
     猎聘的 workYearCode 与 eduLevel 在搜索 URL 中仅支持单值；
@@ -125,12 +126,21 @@ def resolve_liepin_filters(degrees=None, experience=None, job_type=None,
 
     jtypes = [x.strip() for x in (job_type or []) if x.strip()]
     exps = [x.strip() for x in (experience or []) if x.strip()]
-    if jtypes == ['实习']:
-        params['workYearCode'] = '2'
-    elif exps and all(e in ('在校生', '应届生') for e in exps):
+    ptypes = {x.strip() for x in (job_types or []) if x and x.strip()}
+
+    if jtypes or exps:
+        if jtypes == ['实习']:
+            params['workYearCode'] = '2'
+        elif exps and all(e in ('在校生', '应届生') for e in exps):
+            # 只有未携带混合岗位类型（如校招+实习）时才在源头限死应届生
+            if not ptypes or ptypes == {'campus'}:
+                params['workYearCode'] = '1'
+        elif len(exps) == 1 and exps[0] in WORK_YEAR_MAP:
+            params['workYearCode'] = WORK_YEAR_MAP[exps[0]]
+    elif ptypes == {'campus'}:
         params['workYearCode'] = '1'
-    elif len(exps) == 1 and exps[0] in WORK_YEAR_MAP:
-        params['workYearCode'] = WORK_YEAR_MAP[exps[0]]
+    elif ptypes == {'intern'}:
+        params['workYearCode'] = '2'
 
     sals = [s for s in (salary or []) if s in SALARY_MAP]
     if len(sals) == 1:
@@ -266,33 +276,126 @@ def _backfill_details(dp, file_path, sleep_config, liepin_ui):
     return ok
 
 
-def _wait_job_cards(dp, timeout=12):
-    """等真正带职位列表的那个搜索接口，返回 (jobCardList, pagination)。
+def _decode_packet_body(body):
+    """兼容 dict、str、bytes 三种响应体格式。"""
+    if isinstance(body, dict):
+        return body
+    if isinstance(body, bytes):
+        try:
+            body = body.decode('utf-8', 'ignore')
+        except Exception:
+            return None
+    if isinstance(body, str):
+        text = body.strip()
+        if not text:
+            return None
+        try:
+            parsed = json.loads(text)
+            return parsed if isinstance(parsed, dict) else None
+        except Exception:
+            return None
+    return None
+
+
+def _wait_job_cards_ex(dp, timeout=12):
+    """等真正带职位列表的搜索接口，返回 (jobCardList, pagination, got_packet)。
 
     同一个搜索页会连发两个名字相近的请求：先 `pc-search-job-cond-init`（筛选项初始化，
-    没有职位列表），再 `pc-search-job`（真正的列表，含 jobCardList）。只取第一个命中的
-    包会拿到 cond-init，jobCardList 恒为空，整批岗位被误判成「无数据」。
-    所以这里按「包里有没有 jobCardList」筛，而不是按 URL 是否命中。
+    没有职位列表），再 `pc-search-job`（真正的列表，含 jobCardList）。
+    这里按「包里有没有 jobCardList」筛选，并区分「接口返回空列表（got_packet=True）」
+    与「超时未收到有效包（got_packet=False）」。
     """
     deadline = time.time() + timeout
     while True:
         left = deadline - time.time()
         if left <= 0:
-            return [], {}
+            return [], {}, False
         pkt = dp.listen.wait(timeout=left)
         if not pkt:
-            return [], {}
-        body = getattr(getattr(pkt, 'response', None), 'body', None)
+            return [], {}, False
+        raw_body = getattr(getattr(pkt, 'response', None), 'body', None)
+        body = _decode_packet_body(raw_body)
         if not isinstance(body, dict) or body.get('flag') != 1:
             continue
         inner = body.get('data') or {}
         cards = (inner.get('data') or {}).get('jobCardList')
         if isinstance(cards, list):
-            return cards, (inner.get('pagination') or {})
+            return cards, (inner.get('pagination') or {}), True
+
+
+def _wait_job_cards(dp, timeout=12):
+    """等真正带职位列表的那个搜索接口，返回 (jobCardList, pagination)。"""
+    cards, pagination, _got = _wait_job_cards_ex(dp, timeout=timeout)
+    return cards, pagination
+
+
+def _advance_page(dp):
+    """在当前搜索结果页触发下一页请求（调用前需已开启 listen）。
+
+    猎聘在线同时存在两套搜索前端，URL 的 currentPage 均无法直接驱动翻页：
+      · v2（登录态分栏）：滚动独立容器 #lp-search-job-list 触发哨兵加载下一页；
+      · v1（未登录分页）：点击 .list-pagination-box .ant-pagination-next。
+    返回 'v2' / 'v1'，无法继续翻页时返回 None。
+    """
+    try:
+        v2_box = dp.ele('css:#lp-search-job-list', timeout=1.5)
+    except Exception:
+        v2_box = None
+    if v2_box:
+        try:
+            dp.run_js(
+                'var box=document.getElementById("lp-search-job-list");'
+                'if(box){box.scrollTop=box.scrollHeight;}'
+                'var s=document.querySelector("#lp-search-job-list .job-list-sentinel");'
+                'if(s && s.scrollIntoView){s.scrollIntoView({block:"end"});}'
+            )
+            return 'v2'
+        except Exception:
+            return None
+
+    try:
+        nxt = dp.ele('css:.list-pagination-box .ant-pagination-next', timeout=1.0)
+    except Exception:
+        nxt = None
+    if nxt:
+        try:
+            cls = nxt.attr('class') or ''
+            aria_disabled = (nxt.attr('aria-disabled') or '').lower()
+            if 'ant-pagination-disabled' in cls or aria_disabled == 'true':
+                return None
+            nxt.click()
+            return 'v1'
+        except Exception:
+            return None
+
+    return None
+
+
+def _should_stop_pagination(expected_page, pagination):
+    """根据返回分页信息判断是否停止继续翻页，返回 (stop, reason)。
+
+    不检查 hasNext（猎聘实网该字段恒为 False）。
+    """
+    pag = pagination if isinstance(pagination, dict) else {}
+    cur = pag.get('currentPage')
+    if cur is not None:
+        try:
+            if int(cur) != expected_page:
+                return True, '页码未前进（期望 %d，返回 %s）' % (expected_page, cur)
+        except (TypeError, ValueError):
+            pass
+    try:
+        total_page = int(pag.get('totalPage') or 0)
+    except (TypeError, ValueError):
+        total_page = 0
+    if total_page and expected_page + 1 >= total_page:
+        return True, '已到末页'
+    return False, ''
 
 
 def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
-              degrees=None, extra=None, exclude_headhunter=False, manifest=None):
+              degrees=None, extra=None, exclude_headhunter=False, manifest=None,
+              job_types=None):
     """执行猎聘抓岗流程。退出码约定：0 完成 / 2 参数错误 / 3 需重新登录 / 4 风控拦截。"""
     from DrissionPage import WebPage
     from boss_crawler.config import co, sleep_config
@@ -318,6 +421,7 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
         salary=extra.get('-s'),
         scale=extra.get('--scale'),
         exclude_headhunter=exclude_headhunter,
+        job_types=job_types,
     )
 
     dp = WebPage(chromium_options=co)
@@ -349,7 +453,7 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
                 existing_links = _load_existing_links(file_path)
 
                 written_unit = 0
-                consecutive_empty = 0
+                consecutive_timeout = 0
                 page = 0
 
                 with open(file_path, 'a', encoding=ENCODING, newline='') as f:
@@ -360,13 +464,24 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
                             print('\n已达到数量限制 %d 条' % count_limit, flush=True)
                             break
 
-                        url = build_search_url(term, city_code, page=page, filters=filters)
-                        print('\n[第%d页] 访问: %s' % (page + 1, url), flush=True)
-
                         dp.listen.start('pc-search-job')
-                        dp.get(url)
-                        cards, pagination = _wait_job_cards(dp, timeout=12)
-                        dp.listen.stop()
+                        try:
+                            if page == 0:
+                                url = build_search_url(term, city_code, page=0, filters=filters)
+                                print('\n[第1页] 访问: %s' % url, flush=True)
+                                dp.get(url)
+                            else:
+                                mode_pg = _advance_page(dp)
+                                if not mode_pg:
+                                    print('\n[第%d页] 页面没有更多分页控件，结束当前批次' % (page + 1), flush=True)
+                                    break
+                                print('\n[第%d页] 触发翻页（%s）...' % (page + 1, mode_pg), flush=True)
+                            cards, pagination, got_packet = _wait_job_cards_ex(dp, timeout=12)
+                        finally:
+                            try:
+                                dp.listen.stop()
+                            except Exception:
+                                pass
 
                         if liepin_ui.login_lost(dp):
                             print('[LOGIN_NEEDED] 猎聘抓取途中登录失效，已停止。', flush=True)
@@ -380,17 +495,20 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
                             dp.quit()
                             return 4
 
-                        if not cards:
-                            consecutive_empty += 1
-                            if consecutive_empty >= 2:
-                                print('[第%d页] 连续无数据，结束当前批次' % (page + 1), flush=True)
+                        if not got_packet:
+                            consecutive_timeout += 1
+                            if consecutive_timeout >= 2:
+                                print('[第%d页] 连续两次未收到搜索响应，结束当前批次' % (page + 1), flush=True)
                                 break
-                            print('[第%d页] 暂无数据，等待重试...' % (page + 1), flush=True)
+                            print('[第%d页] 未收到搜索响应，等待后重试当前页...' % (page + 1), flush=True)
                             sleep_config.sleep('retry')
-                            page += 1
                             continue
 
-                        consecutive_empty = 0
+                        consecutive_timeout = 0
+                        if not cards:
+                            print('[第%d页] 接口返回 0 条职位，结束当前批次' % (page + 1), flush=True)
+                            break
+
                         written, skipped, run_dups = _process_cards(
                             cards, file_path, existing_links, csv_writer, run_seen
                         )
@@ -406,9 +524,10 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
                             print('[第%d页] 本页重复率过高，跳过剩余分页' % (page + 1), flush=True)
                             break
 
-                        total_page = int(pagination.get('totalPage') or 0)
-                        has_next = pagination.get('hasNext')
-                        if (total_page and page + 1 >= total_page) or (has_next is False):
+                        stop, reason = _should_stop_pagination(page, pagination)
+                        if stop:
+                            if reason != '已到末页':
+                                print('[第%d页] %s，结束当前批次' % (page + 1, reason), flush=True)
                             break
 
                         page += 1
