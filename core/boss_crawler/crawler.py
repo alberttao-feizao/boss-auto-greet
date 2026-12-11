@@ -777,7 +777,7 @@ def run_crawl_cli(args):
     """CLI模式：使用命令行参数直接爬取，无需交互"""
     from .config import sleep_config as sc
     from .data_loader import load_position_data, load_city_data, find_positions_by_name, find_cities_by_name
-    from .utils import _expand_arg, build_filter_query_string, format_filter_display, resolve_filter_values, entry_cmd
+    from .utils import _expand_arg, build_filter_query_string, format_filter_display, resolve_filter_values, login_cmd
 
     time_stats.reset()
 
@@ -877,12 +877,19 @@ def run_crawl_cli(args):
     print("\n[登录检测] 正在打开 BOSS 直聘首页...")
     dp.get('https://www.zhipin.com/web/geek/jobs')
 
-    if not check_login_status(dp):
+    ok = check_login_status(dp)
+    if not ok:
+        # 首次访问经常先跳到 `?_security_check=1` 的校验页，页头还挂着「登录/注册」
+        # 按钮，直接判未登录会误伤本来已登录的会话。等一两秒让它自己放行再复检一次。
+        time.sleep(2.5)
+        ok = check_login_status(dp)
+
+    if not ok:
         print("\n" + "=" * 50)
         print("  [LOGIN_NEEDED] 未检测到登录状态")
         print("=" * 50)
         print()
-        print("  请先运行 %s 完成登录。" % entry_cmd('--ensure-login'))
+        print("  请先运行 %s 完成登录。" % login_cmd('boss'))
         print("  登录完成后，再次运行爬取命令即可。")
         print()
         print("=" * 50)

@@ -101,9 +101,14 @@ def resolve_platforms(args, profile, state):
         while True:
             try:
                 ans = input('\n请选择投递平台 [1/2/3]（默认 1）: ').strip()
-            except (EOFError, KeyboardInterrupt):
+            except KeyboardInterrupt:
                 print('\n已取消。', flush=True)
                 return None, 0
+            except EOFError:
+                # stdin 看着像终端、实际读不到输入（智能体用管道或 PTY 调用时很常见）。
+                # 这种情况不能当成「用户主动取消」静默退 0，否则调用方拿不到任何信号。
+                print('\n[提示] 当前没有可交互的输入，改用 --platforms 指定平台。', flush=True)
+                break
             if ans.lower() in ('q', 'quit', 'exit'):
                 return None, 0
             if not ans:

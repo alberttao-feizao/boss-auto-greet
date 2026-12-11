@@ -21,10 +21,14 @@ from .config import (
 
 # ==================== 给人照着粘的命令 ====================
 
-# scripts/ 的绝对路径。utils.py 在 scripts/boss_crawler/ 里，往上两级就是它。
+# core/ 的绝对路径。utils.py 在 core/boss_crawler/ 里，往上两级就是它。
 _SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# 爬虫入口迁到 stages/ 子目录了（和 pipeline.py 的 _SCRIPT_SUBDIR 同源）；
-# 别再指 scripts/ 根，那里没有 boss_post_interactive.py。
+# 仓库根目录：再往上一级。
+_ROOT = os.path.dirname(_SCRIPTS_DIR)
+# 用户真正会粘的脚本都在 scripts/ 下（这个包是从原流水线里拆出来的，别按老路径找）。
+_USER_SCRIPTS = os.path.join(_ROOT, 'scripts')
+# 爬虫入口。原流水线里它在 scripts/stages/ 下，本仓库没有这个目录 —— 保留常量只为
+# 让历史调用点不炸，新代码一律用 login_cmd()。
 _ENTRY = os.path.join(_SCRIPTS_DIR, 'stages', 'boss_post_interactive.py')
 
 
@@ -61,6 +65,16 @@ def script_cmd(script, *args):
 def entry_cmd(*args):
     """爬虫入口（boss_post_interactive.py）的 script_cmd 快捷方式。"""
     return _render_py_cmd(_ENTRY, args)
+
+
+def login_cmd(platform='boss'):
+    """给人照着粘的登录命令，指到本仓库真实存在的 scripts/login.py。
+
+    未登录时打印的那条提示是「人已经卡住了」才看到的，路径必须一次粘得动。
+    原来这里拼的是 scripts/stages/boss_post_interactive.py --ensure-login，
+    那是原流水线的入口，本仓库根本没有这个文件。
+    """
+    return _render_py_cmd(os.path.join(_USER_SCRIPTS, 'login.py'), ('--platform', platform))
 
 
 # ==================== 参数展开 ====================
