@@ -3,6 +3,15 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。<br>
 All notable changes to this project are documented here, following [Semantic Versioning](https://semver.org/).
 
+## [2.2.2] — 2026-12-12
+
+### 修复
+
+- **首次对话没问投递平台。** SKILL.md 的「第一次调用」只列了五件事（身份 / 城市 / 方向 / 技术栈 / 底线），平台要等 `run.py` 返回 `[NEED_PLATFORMS]` 才问；而 `intake.py` 打印的问卷里其实早就有了第 6 条。文档和脚本对不上，智能体照文档走就漏问，使用者要等到真正开始跑才被追问一次。现在 SKILL.md 改成六件事，第 6 条明确写成选择题：**BOSS 直聘 / 猎聘，可多选**，所在 Agent 有多选组件就摆选项卡，没有就用一句话问。选一个还是两个，直接决定后面扫几次码、抓几轮。
+- **README 同步。** 「它先问你五个问题」改成六个，示例句补上「两个平台都投」，英文版一并改。
+- **「到时候再选」这条路写清楚了。** 首次问答里没定平台，`platforms` 留空，`run.py` 执行时再问一次；答了就写进画像，之后每轮不再追问。
+- 补一条断言：使用者的话里没提平台时，不往画像里写 `platforms`，免得替他做了决定。
+
 ## [2.2.1] — 2026-12-12
 
 2.2.0 发布后按「第一次用这个 skill」的顺序完整走了一遍流程（建画像 → 选平台 → 扫码 → 抓取 → 筛选 → 演练投递），下面五处都是这一轮实测出来的。
@@ -136,6 +145,7 @@ All notable changes to this project are documented here, following [Semantic Ver
 
 ---
 
+[2.2.2]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.2.2
 [2.2.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.2.1
 [2.2.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.2.0
 [2.1.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.1

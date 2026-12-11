@@ -156,6 +156,10 @@ class MultiPlatformFlowTest(unittest.TestCase):
         got2, _ = intake.parse_text('社招，上海，会计，只投猎聘')
         self.assertEqual(got2['platforms'], ['liepin'])
 
+        # 没提平台就别替他定，留空交给 run.py 执行时再问
+        got3, _ = intake.parse_text('校招，深圳，AI应用开发，只会 Python')
+        self.assertNotIn('platforms', got3)
+
     def test_build_units_multi_platform(self):
         p = dict(env.PROFILE_DEFAULTS)
         p['directions'] = ['AI产品经理']
