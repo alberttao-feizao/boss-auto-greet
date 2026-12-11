@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 import argparse
+import json
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -14,6 +17,7 @@ from liepin_crawler import (
     normalize_degree,
     resolve_liepin_filters,
 )
+from liepin_crawler.crawler import _wait_job_cards, _write_manifest
 
 intake = _setup.load_script('intake')
 shortlist = _setup.load_script('shortlist')
@@ -189,6 +193,64 @@ class MultiPlatformFlowTest(unittest.TestCase):
         )
         self.assertEqual(plats2, ['liepin'])
         self.assertEqual(code2, 0)
+
+
+class _Pkt:
+    """假的监听包：只带一个 response.body。"""
+
+    def __init__(self, body):
+        self.response = mock.Mock(body=body)
+
+
+class _FakeListen:
+    def __init__(self, packets):
+        self.packets = list(packets)
+
+    def wait(self, timeout=None):
+        return self.packets.pop(0) if self.packets else None
+
+
+class _FakeDP:
+    def __init__(self, packets):
+        self.listen = _FakeListen(packets)
+
+
+class LiepinSearchPacketTest(unittest.TestCase):
+    """抓取端两个「静默失效」的回归用例。"""
+
+    def test_wait_job_cards_skips_cond_init(self):
+        """搜索页先发 pc-search-job-cond-init（没有 jobCardList），不能拿它当结果。"""
+        cond_init = {'flag': 1, 'data': {'data': {'filterList': []}}}
+        real = {
+            'flag': 1,
+            'data': {
+                'data': {'jobCardList': [{'job': {'title': 'AI应用开发工程师'}}]},
+                'pagination': {'totalPage': 3},
+            },
+        }
+        dp = _FakeDP([_Pkt(cond_init), _Pkt(real)])
+        cards, pagination = _wait_job_cards(dp, timeout=1)
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0]['job']['title'], 'AI应用开发工程师')
+        self.assertEqual(pagination['totalPage'], 3)
+
+    def test_wait_job_cards_gives_up_quietly(self):
+        dp = _FakeDP([_Pkt({'flag': 0})])
+        cards, pagination = _wait_job_cards(dp, timeout=0.5)
+        self.assertEqual(cards, [])
+        self.assertEqual(pagination, {})
+
+    def test_manifest_has_no_bom(self):
+        """清单是给 env.load_last_crawl() 读的，带 BOM 会让筛选退回全部历史数据。"""
+        path = os.path.join(tempfile.mkdtemp(prefix='bag-manifest-'), 'last_crawl.json')
+        _write_manifest(path, ['AI应用开发·深圳'], {'https://www.liepin.com/job/1.shtml'})
+
+        with open(path, 'rb') as f:
+            self.assertNotEqual(f.read(3), b'\xef\xbb\xbf')
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        self.assertEqual(data['platform'], 'liepin')
+        self.assertEqual(len(data['links']), 1)
 
 
 if __name__ == '__main__':

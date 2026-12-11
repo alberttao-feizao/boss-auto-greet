@@ -3,6 +3,22 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。<br>
 All notable changes to this project are documented here, following [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] — 2026-12-12
+
+2.2.0 发布后按「第一次用这个 skill」的顺序完整走了一遍流程（建画像 → 选平台 → 扫码 → 抓取 → 筛选 → 演练投递），下面五处都是这一轮实测出来的。
+
+### 修复
+
+- **猎聘抓取恒返回 0 条。** 搜索页会连发两个名字相近的请求：先 `pc-search-job-cond-init`（筛选项初始化，没有职位列表），再 `pc-search-job`（真正的列表）。抓取只等了第一个命中的包，拿到的是 cond-init，`jobCardList` 恒为空，每个城市都被判成「连续无数据」。现在按「包里有没有 `jobCardList`」取包，不按 URL 是否命中。
+- **猎聘的抓取清单带 BOM，筛选静默退回全部历史数据。** 清单 `assets/last_crawl.json` 用了 `utf-8-sig` 写（那是给 CSV 迁就 Excel 的），`env.load_last_crawl()` 用 `utf-8` 读会直接抛 `JSONDecodeError`，于是每次筛选都变成「全部历史数据」——其他城市、其他方向、几周前的岗位全进来了。现在清单固定用不带 BOM 的 utf-8。
+- **未登录时给的命令指向不存在的脚本。** BOSS 抓取检测到未登录，打印的是 `python core\stages\boss_post_interactive.py --ensure-login`，那是原流水线的入口，本仓库没有 `core/stages` 目录，照抄必然报文件不存在。现在拼 `scripts/login.py --platform boss`。
+- **非交互调用选平台时静默退 0。** stdin 看着像终端、实际读不到输入（智能体用管道或 PTY 调用时常见）的情况下，`input()` 抛 `EOFError` 被当成「用户取消」，直接 exit 0，调用方既拿不到 `[NEED_PLATFORMS]` 也拿不到退出码 2，与 SKILL.md 的约定不符。现在只有 Ctrl-C 算取消，EOF 落到 `[NEED_PLATFORMS]` 并返回 2。
+- **首次访问被 `?_security_check=1` 校验页误判未登录。** 页面自动放行要一两秒，这期间页头还挂着「登录/注册」按钮，登录检测直接判 False，已经登录的会话被赶去重新扫码。现在多等 2.5 秒复检一次。
+
+### 测试
+
+- 新增 3 项回归用例：`_wait_job_cards` 跳过 cond-init、无有效包时安静退出、清单不带 BOM。全套 36 项通过。
+
 ## [2.2.0] — 2026-12-12
 
 ### 新增
@@ -120,6 +136,7 @@ All notable changes to this project are documented here, following [Semantic Ver
 
 ---
 
+[2.2.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.2.1
 [2.2.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.2.0
 [2.1.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.1
 [2.1.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.0

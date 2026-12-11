@@ -188,11 +188,16 @@ def _load_existing_links(file_path):
 
 
 def _write_manifest(path, units, links):
+    """把本轮实际看到的岗位链接写盘，供 shortlist.py 只筛这一批。
+
+    必须用不带 BOM 的 utf-8：CSV 用 utf-8-sig 是为了 Excel 双击不乱码，但这份 JSON 是给
+    env.load_last_crawl() 读的，BOM 会让 json.load 直接抛错，筛选静默退回「全部历史数据」。
+    """
     if not path:
         return
     try:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        with open(path, 'w', encoding=ENCODING) as f:
+        with open(path, 'w', encoding='utf-8') as f:
             json.dump({
                 'time': time.strftime('%Y-%m-%d %H:%M'),
                 'platform': 'liepin',
@@ -259,6 +264,31 @@ def _backfill_details(dp, file_path, sleep_config, liepin_ui):
         writer.writeheader()
         writer.writerows(rows)
     return ok
+
+
+def _wait_job_cards(dp, timeout=12):
+    """等真正带职位列表的那个搜索接口，返回 (jobCardList, pagination)。
+
+    同一个搜索页会连发两个名字相近的请求：先 `pc-search-job-cond-init`（筛选项初始化，
+    没有职位列表），再 `pc-search-job`（真正的列表，含 jobCardList）。只取第一个命中的
+    包会拿到 cond-init，jobCardList 恒为空，整批岗位被误判成「无数据」。
+    所以这里按「包里有没有 jobCardList」筛，而不是按 URL 是否命中。
+    """
+    deadline = time.time() + timeout
+    while True:
+        left = deadline - time.time()
+        if left <= 0:
+            return [], {}
+        pkt = dp.listen.wait(timeout=left)
+        if not pkt:
+            return [], {}
+        body = getattr(getattr(pkt, 'response', None), 'body', None)
+        if not isinstance(body, dict) or body.get('flag') != 1:
+            continue
+        inner = body.get('data') or {}
+        cards = (inner.get('data') or {}).get('jobCardList')
+        if isinstance(cards, list):
+            return cards, (inner.get('pagination') or {})
 
 
 def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
@@ -335,7 +365,7 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
 
                         dp.listen.start('pc-search-job')
                         dp.get(url)
-                        pkt = dp.listen.wait(timeout=10)
+                        cards, pagination = _wait_job_cards(dp, timeout=12)
                         dp.listen.stop()
 
                         if liepin_ui.login_lost(dp):
@@ -349,15 +379,6 @@ def crawl_cli(mode, terms, cities, count_limit=60, with_detail=False,
                             _write_manifest(manifest, unit_names, run_seen)
                             dp.quit()
                             return 4
-
-                        cards = []
-                        pagination = {}
-                        if pkt and getattr(pkt, 'response', None):
-                            body = pkt.response.body
-                            if isinstance(body, dict) and body.get('flag') == 1:
-                                inner = body.get('data') or {}
-                                pagination = inner.get('pagination') or {}
-                                cards = (inner.get('data') or {}).get('jobCardList') or []
 
                         if not cards:
                             consecutive_empty += 1

@@ -3,7 +3,7 @@
 </div>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.2.0-4F8CFF?style=flat-square" alt="Version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.2.1-4F8CFF?style=flat-square" alt="Version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EA043?style=flat-square" alt="License"></a>
   <a href="requirements.txt"><img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square" alt="Python"></a>
   <a href="https://github.com/alberttao-feizao/boss-auto-greet/actions/workflows/ci.yml"><img src="https://github.com/alberttao-feizao/boss-auto-greet/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
