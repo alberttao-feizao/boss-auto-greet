@@ -3,6 +3,33 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。<br>
 All notable changes to this project are documented here, following [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] — 2026-12-12
+
+### 新增
+
+- **猎聘平台支持。** 新增 `core/liepin_crawler`（城市与筛选代码映射、抓取引擎）与 `core/liepin_ui`（登录检测、风控判定、按钮定位、弹窗处理、JD 读取），猎聘从「只能手动投」变成与 BOSS 同级的一等平台。
+- **两个平台产出同一套表。** 猎聘抓取的 CSV 与 BOSS 严格同构（25 列），`shortlist.py` 不需要分平台分支就能读，筛选口径只有一份。
+- **执行时选择投递平台。** `profile.json` 新增 `platforms`（出厂为空）；`run.py --platforms boss` / `liepin` / `boss,liepin`，也认「猎聘」「两个都投」这类中文写法。交互终端直接运行会弹菜单，由智能体调用时输出 `[NEED_PLATFORMS]` 并返回退出码 2，等确认后再带参数重跑。
+- **分批加入平台维度。** 批次从「方向或公司 × 城市」变成「平台 × 方向或公司 × 城市」；`assets/pipeline_state.json` 记住本轮已选平台，预览确认或中断续跑时不会反复追问。
+- `login.py --platform / --platforms`：两个平台可以一次登录。猎聘按「URL 不在登录页 + 页面无 `#header-quick-menu-login` + 拿到 `UniqueKey` 等鉴权 cookie」三条判据确认，会话与 BOSS 共用 `assets/chrome_user_data`。
+- `crawl.py --platform`、`shortlist.py --platform all|boss|liepin`、`greet.py --platform auto|boss|liepin`（`auto` 按岗位链接识别平台）。
+- 猎聘抓取能力：监听列表接口 `pc-search-job` 取卡片数据，按分页信息翻页；本页重复率过高（默认 80%）即停止翻页，连续两页无数据也停；跨关键词在本轮内去重；`--detail` 可选回填详情页 JD。城市代码 31 个，取自官方 `get-all-dq` 接口。
+- 猎聘筛选参数：学历、经验、工作类型、薪资、规模、排除猎头，全部拼进搜索 URL，在源头减少不相关岗位。
+- 猎聘投递：覆盖「聊一聊 / 继续聊 / 立即沟通 / 投简历 / 已投递 / 优先投递 / 立即申请」等按钮文案，送达判据是按钮状态切换，或 IM 弹窗 / Toast 确认；判不出来的记 `unconfirmed`，不谎报成功。职位已暂停招聘时跳过。
+- `tests/test_liepin.py`，全套 33 项单元测试通过。
+
+### 修复
+
+- **薪资写「24-36万」的岗位被整类滤掉。** 此前只认 `K` 和「元/天」，年包写法匹配不到下限，被当成 0 处理。现在按年包折成月薪下限（除以 12）。
+- **学历写法不统一导致白名单误杀。** 「统招本科」「本科及以上」与白名单里的「本科」对不上，岗位被跳过。现在两个平台的学历字段都统一成「本科 / 硕士 / 博士 / 大专 / 中专/中技」等标准词。
+- **实习 / 校招判定漏掉「经验」列的写法。** 此前只看标题含「实习」或薪资写「元/天」，猎聘把类型写在经验列（「实习」「应届」「在校」），会被误判成社招而卡在薪资门槛。现在三种写法都认。
+
+### 优化
+
+- 投递日志每条新增 `platform` 字段，两个平台的记录可分开统计；`greet.py` 的 BOSS 与猎聘分支拆成 `_handle_boss` / `_handle_liepin`，公共的登录失效、熔断、语言过滤逻辑保持一致。
+- 计划与清单的输出带平台标签（`BOSS` / `猎聘`），多平台同轮跑时一眼能分清这批是哪个平台。
+- 退出码约定不变：`0` 完成或停在预览 / `2` 缺少或非法的平台选择 / `3` 需要重新登录 / `4` 触发熔断 / `10` 一批清单已就绪。
+
 ## [2.1.1] — 2026-12-08
 
 ### 修复
@@ -93,6 +120,7 @@ All notable changes to this project are documented here, following [Semantic Ver
 
 ---
 
+[2.2.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.2.0
 [2.1.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.1
 [2.1.0]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.1.0
 [2.0.1]: https://github.com/alberttao-feizao/boss-auto-greet/releases/tag/v2.0.1
