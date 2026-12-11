@@ -3,12 +3,12 @@ name: boss-auto-greet
 author: alberttao
 contact: 1368396387@qq.com
 version: 2.1.1
-description: BOSS 直聘自动打招呼投递（通用空白版）。出厂不带任何预设筛选，第一次调用时必须先询问使用者自己的求职条件（城市、岗位方向、技术栈、校招还是社招、薪资底线、不投的公司），落成 profile.json；之后扫码登录，按「方向或公司 × 城市」分批抓取、筛选、投递，爬完一批就发一批，由 BOSS 发出使用者自己配置的默认招呼语。内置岗位词库会把「AI产品经理」这样的口语翻成搜索词和标题规则。当用户说「帮我在 BOSS 上投简历 / 批量给 HR 打招呼 / 按条件找工作」时使用。全程由规则解析和浏览器自动化驱动，专注做打招呼投递这一件事。
+description: BOSS 直聘 & 猎聘自动打招呼投递（通用空白版）。出厂不带任何预设筛选，第一次调用时必须先询问使用者自己的求职条件（城市、岗位方向、技术栈、校招还是社招、薪资底线、不投的公司），落成 profile.json；执行时让使用者选择投递平台（BOSS 直聘 / 猎聘 / 两个都投）；之后扫码登录，按「平台 × 方向或公司 × 城市」分批抓取、筛选、投递，爬完一批就发一批，由对应平台发出使用者自己配置的默认招呼语。内置岗位词库会把「AI产品经理」这样的口语翻成搜索词和标题规则。当用户说「帮我在 BOSS / 猎聘上投简历 / 批量给 HR 打招呼 / 按条件找工作」时使用。全程由规则解析和浏览器自动化驱动，专注做打招呼投递这一件事。
 ---
 
-# BOSS 自动打招呼投递（通用空白版）
+# BOSS & 猎聘自动打招呼投递（通用空白版）
 
-一句话：**先问清楚对方要找什么工作 → 扫码 → 按一个方向或一个公司、一个城市抓一批 → 筛一遍 → 把清单给他确认 → 发出去 → 接着抓下一批。** 招呼语用他自己在 BOSS 里配的那条。
+一句话：**先问清楚对方要找什么工作 → 执行时选择投递平台（BOSS 直聘 / 猎聘 / 两个都投） → 扫码 → 按一个平台、一个方向或一个公司、一个城市抓一批 → 筛一遍 → 把清单给他确认 → 发出去 → 接着抓下一批。** 招呼语用他自己在对应平台里配的那条。
 
 ## 出厂状态：所有筛选条件都是空的
 
@@ -26,6 +26,7 @@ description: BOSS 直聘自动打招呼投递（通用空白版）。出厂不�
 | `exclude_headhunter` | `false` | 不排除猎头 |
 | `degree_allow` | `[]` | 学历不限 |
 | `search_keywords` | `[]` | 搜索词来自岗位词库 |
+| `platforms` | `[]` | 投递平台未指定 → 执行 `run.py` 时询问选择 |
 | `companies`（config） | `[]` | 不绑定公司，走关键词搜索 |
 | `title_exclude_extra`（config） | `[]` | 无标题排除词 |
 
@@ -95,9 +96,21 @@ python scripts/roles.py --test "AI产品经理" "大模型产品经理（实习�
 
 想新增岗位，编辑 `core/roles.json` 照着已有条目加一项即可。
 
-## 之后每次运行：边爬边投
+## 之后每次运行：选择平台，边爬边投
 
-抓取按「一个方向或一个公司 × 一个城市」拆成一批一批。**爬完一批立刻筛、立刻发，然后再爬下一批**，第一封招呼几分钟内就能发出去。
+抓取按「一个平台 × 一个方向或一个公司 × 一个城市」拆成一批一批。**爬完一批立刻筛、立刻发，然后再爬下一批**，第一封招呼几分钟内就能发出去。
+
+### 选择投递平台（执行时必选）
+
+当 `profile.json` 里的 `platforms` 为空且命令行未传 `--platforms` 时：
+- 在交互终端直接运行 `run.py`，会弹出选项菜单让使用者选择 `1. 仅 BOSS 直聘` / `2. 仅 猎聘` / `3. BOSS 直聘 + 猎聘`；
+- 由智能体调用时，`run.py` 会输出 `[NEED_PLATFORMS]` 并返回退出码 `2`，智能体需先向使用者确认要投哪些平台，再带上 `--platforms` 重新运行：
+
+```bash
+python scripts/run.py --platforms boss          # 仅 BOSS 直聘
+python scripts/run.py --platforms liepin        # 仅 猎聘
+python scripts/run.py --platforms boss,liepin   # 两个平台都投
+```
 
 ### 自动模式（默认）
 
@@ -135,11 +148,11 @@ python scripts/run.py --max 10       # 每批最多发 10 个
 单独跑某一步也可以，六步各自独立：
 
 ```bash
-python scripts/login.py           # 首次扫码；会话持久化
-python scripts/crawl.py           # 按画像抓一批
-python scripts/shortlist.py       # 按画像筛选，产出待投清单
-python scripts/greet.py --dry-run # 演练
-python scripts/greet.py           # 真发
+python scripts/login.py --platforms boss,liepin  # 首次扫码；会话持久化
+python scripts/crawl.py --platform liepin        # 按画像抓一批猎聘岗位
+python scripts/shortlist.py --platform liepin    # 按画像筛选，产出待投清单
+python scripts/greet.py --dry-run                # 演练
+python scripts/greet.py                          # 真发（按 URL 自动识别平台）
 ```
 
 ## 两层配置
@@ -161,6 +174,7 @@ python scripts/greet.py           # 真发
 | `exclude_companies` | 不投的公司（子串匹配） | 不排除 |
 | `exclude_keywords` | 不投的类型；同时检查标题和公司名 | 不排除 |
 | `exclude_headhunter` | 排除猎头代招（`代招=是`） | 不排除 |
+| `platforms` | `boss` / `liepin` 组合 | 执行时选择 |
 
 `--set` 写列表字段用逗号分隔，例如 `--set degree_allow=本科,硕士`。
 
@@ -191,9 +205,10 @@ python scripts/greet.py           # 真发
 - **原话交给脚本**：把使用者的句子原样传给 `intake.py --text`，不要自己先总结成 JSON——解析失败时会明确列出缺哪项。
 - **把规则念一遍再执行**：`intake.py --show` 会列出每个方向的搜索词和标题规则，连同身份、城市、语言、底线一起念给他确认。这一步能提前发现「AI产品经理」被理解成了什么。
 - **发送前展示清单**：把清单原样给他看（公司 / 职位 / 城市 / 薪资 / 类型），得到明确同意才发。想划掉某几个用 `--drop`。
-- **认得退出码**：`10` = 一批清单已就绪等你确认；`0` = 完成或停在预览；`3` = 需要重新扫码；`4` = 触发熔断。后两种要停下来汇报，进度已保存，过一会儿再运行会接着来。
+- **认得退出码**：`10` = 一批清单已就绪等你确认；`0` = 完成或停在预览；`3` = 需要重新扫码；`4` = 触发熔断；`[NEED_PLATFORMS]`（退出码 `2`）= 尚未选择平台，先问用户要投 BOSS 还是猎聘（或两个都投），再加 `--platforms` 运行。后两种停顿状态进度已保存，过一会儿再运行会接着来。
 - **熔断后停下**：汇报已发数量和触发原因，等使用者决定。
-- **不要谎报成功**：`status=sent` 的判据是按钮从「立即沟通」变成「继续沟通」。出现 `unconfirmed` 要如实让人去消息页核对。
+- **不要谎报成功**：`status=sent` 的判据在 BOSS 上是按钮从「立即沟通」变成「继续沟通」，在猎聘上是按钮变为「继续聊 / 已沟通 / 已投递」或弹出 IM 聊天窗口/投递成功提示。出现 `unconfirmed` 要如实让人去消息页核对。
+- **首次用猎聘的提醒**：猎聘会点击「聊一聊」或「投简历」，执行前请确认已在猎聘 App/网页端准备好默认招呼语和在线简历。
 - **不要读 `assets/chrome_user_data`**：那是登录 cookie，属于使用者隐私，不打印、不上传、不提交仓库。
 
 ## 常见问题
@@ -222,9 +237,11 @@ boss-auto-greet/
 ├── core/
 │   ├── roles.json        内置岗位词库（29 岗位 + 29 修饰词）
 │   ├── role_library.py   词库解析：识别方向、展开搜索词、判定标题
-│   ├── boss_ui.py        选择器、JD 读取、语言判定
-│   ├── env.py            画像/配置读写、分批规则、城市兜底
-│   ├── boss_crawler/     岗位抓取引擎
+│   ├── boss_ui.py        BOSS 选择器、JD 读取、语言判定
+│   ├── liepin_ui.py      猎聘选择器、JD 读取、登录与风控判定
+│   ├── env.py            画像/配置读写、平台解析、分批规则、城市兜底
+│   ├── boss_crawler/     BOSS 岗位抓取引擎
+│   ├── liepin_crawler/   猎聘岗位抓取引擎
 │   └── resume_matcher/   仅保留路径工具
 ├── scripts/
 │   ├── intake.py         需求采集（自然语言 → profile.json）

@@ -74,8 +74,81 @@ PROFILE_DEFAULTS = {
     "degree_allow": [],          # 允许的学历要求，空 = 不限
     "search_keywords": [],       # 手动指定的搜索词，非空时覆盖词库给出的搜索词
     "exclude_headhunter": False,  # 默认不排除，由用户决定
+    "platforms": [],             # 投递平台列表（boss / liepin）；空 = 执行时选择
     "raw_text": "",
 }
+
+# 支持的招聘平台
+PLATFORMS = ('boss', 'liepin')
+PLATFORM_NAMES = {'boss': 'BOSS 直聘', 'liepin': '猎聘'}
+PLATFORM_SHORT = {'boss': 'BOSS', 'liepin': '猎聘'}
+
+_PLATFORM_ALIAS = {
+    'boss': ('boss',),
+    'boss直聘': ('boss',),
+    'zhipin': ('boss',),
+    '直聘': ('boss',),
+    '1': ('boss',),
+    'liepin': ('liepin',),
+    '猎聘': ('liepin',),
+    '猎聘网': ('liepin',),
+    'lp': ('liepin',),
+    '2': ('liepin',),
+    'all': PLATFORMS,
+    'both': PLATFORMS,
+    '全部': PLATFORMS,
+    '全平台': PLATFORMS,
+    '都投': PLATFORMS,
+    '两个都投': PLATFORMS,
+    '两个平台': PLATFORMS,
+    '3': PLATFORMS,
+}
+
+
+def parse_platforms(raw):
+    """把用户输入（字符串或列表）规范化为去重且保序的平台列表。"""
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        tokens = [t.strip() for t in raw.replace('，', ',').replace('、', ',').replace('+', ',').replace('/', ',').replace(' ', ',').split(',') if t.strip()]
+    elif isinstance(raw, (list, tuple, set)):
+        tokens = [str(t).strip() for t in raw if str(t).strip()]
+    else:
+        return []
+
+    selected = set()
+    for tok in tokens:
+        key = tok.lower().replace(' ', '')
+        mapped = _PLATFORM_ALIAS.get(key)
+        if mapped:
+            selected.update(mapped)
+            continue
+        # 支持如「boss和猎聘」的连续中文输入
+        if 'boss' in key or '直聘' in key or 'zhipin' in key:
+            selected.add('boss')
+        if 'liepin' in key or '猎聘' in key:
+            selected.add('liepin')
+        if any(k in key for k in ('全部', '都投', '全平台', '两个')):
+            selected.update(PLATFORMS)
+
+    return [p for p in PLATFORMS if p in selected]
+
+
+def platform_label(p):
+    """返回平台完整中文名称。"""
+    return PLATFORM_NAMES.get(p, str(p))
+
+
+def platform_short(p):
+    """返回平台简短中文标签。"""
+    return PLATFORM_SHORT.get(p, str(p))
+
+
+def infer_platform(url):
+    """根据岗位链接识别所属平台。"""
+    if 'liepin.com' in (url or '').lower():
+        return 'liepin'
+    return 'boss'
 
 # 城市白名单（BOSS 用的是中文城市全称）
 CITY_LIST = [

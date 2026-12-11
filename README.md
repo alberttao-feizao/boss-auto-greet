@@ -11,14 +11,14 @@
 </p>
 
 <p align="center">
-  一个给 AI Agent 用的 Skill，帮你在 BOSS 直聘上按条件打招呼。
+  一个给 AI Agent 用的 Skill，帮你在 BOSS 直聘 & 猎聘上按条件打招呼投递。
 </p>
 
 ## 简介 / Intro
 
 | 中文 | English |
 |:---|:---|
-| 这个仓库是一个 **Skill**，给 AI Agent 用的。装进 WorkBuddy、Claude Code、Code Blocks 这类支持 Skill 的 Agent 之后，你跟它说清楚想找什么工作，它就自己去 BOSS 直聘上按条件筛岗位，然后一个一个点「立即沟通」。 | This repo is a **Skill** for AI agents. Install it in WorkBuddy, Claude Code, Code Blocks — anything that supports Skills — tell the agent what kind of job you want, and it will go to BOSS Zhipin, filter postings against your conditions, and click 立即沟通 on each match. |
+| 这个仓库是一个 **Skill**，给 AI Agent 用的。装进 WorkBuddy、Claude Code、Code Blocks 这类支持 Skill 的 Agent 之后，你跟它说清楚想找什么工作，并在执行时选择要投递的平台（**BOSS 直聘**、**猎聘**，或两个都投），它就会自动按条件筛岗位，然后一个一个点「立即沟通 / 聊一聊 / 投简历」。 | This repo is a **Skill** for AI agents. Install it in WorkBuddy, Claude Code, Code Blocks — anything that supports Skills — tell the agent what kind of job you want, pick your target platforms at runtime (**BOSS Zhipin**, **Liepin**, or both), and it filters postings against your conditions and sends greetings on each match. |
 | 它能听懂很随意的一句话，比如「我是 2027 届，校招为主，在深圳和上海找 AI 应用开发，只会 Python，实习 350 一天以上」。说完它会先把拆出来的条件念给你确认，再往下走。 | It understands plain speech: *"I graduate in 2027, mostly campus recruiting, looking for AI application roles in Shenzhen and Shanghai, I only know Python, 350+ a day for internships."* It reads the parsed conditions back to you before doing anything else. |
 | 招呼语用的是你自己在 BOSS 里配好的那条，发出去的就是你自己写的那句话。整个流程只做两件事：把符合你条件的岗位找出来，把招呼发出去。 | The greeting it sends is the one you configured in BOSS — your own words. The whole pipeline does exactly two things: find the jobs that match your conditions, and send the greeting. |
 
@@ -43,7 +43,7 @@
 |:---|:---|
 | Python 3.10 或更高版本 | Python 3.10 or newer |
 | 电脑上装了 Chrome 或 Edge | Chrome or Edge installed |
-| 一个能正常登录的 BOSS 直聘账号 | A BOSS Zhipin account you can log into |
+| 一个能正常登录的 BOSS 直聘 / 猎聘账号 | A BOSS Zhipin and/or Liepin account you can log into |
 
 ### 方法一：把网址发给 Agent / Paste the link into an agent
 
@@ -68,7 +68,7 @@
 |:---|:---|
 | **1. 它先问你五个问题**<br>身份（校招、社招还是实习，哪一届）、城市、方向、会哪些语言、薪资底线。没要求的说「都可以」。 | **1. It asks you five things**<br>Status (campus, experienced or intern, and which year), cities, role direction, languages you know, salary floor. Say "anything goes" for what you don't care about. |
 | **2. 把搜索词念给你确认**<br>比如你说「AI 产品经理」，它会告诉你准备搜「AI 产品」、标题要含哪些词。规则不合意，当场就能改。 | **2. It reads the search plan back**<br>Say "AI product manager" and it tells you it will search "AI product" and which words a title must contain. Ask it to adjust anything before it starts. |
-| **3. 让你扫码登录 BOSS**<br>扫一次就行。会话留在本地，以后再运行就不用扫了。 | **3. It asks you to scan the BOSS QR code**<br>Once. The session stays on your machine, so later runs skip this step. |
+| **3. 选择平台并扫码登录**<br>执行时选择在 BOSS 直聘、猎聘，或两个平台同时投递；按提示扫一次就行，会话留在本地，以后运行无需重复扫码。 | **3. Pick platforms & scan QR code**<br>Choose BOSS Zhipin, Liepin, or both at runtime, then log in once. The session stays on your machine for future runs. |
 | **4. 抓一批、筛一批、把清单列给你看**<br>一个方向或一个公司、一个城市，就是一批。公司、职位、城市、薪资列成一张表。第一批会停下来等你点头；想每批都确认也可以。 | **4. It crawls, filters and shows one batch**<br>One role or company in one city is one batch, shown as a table of company, title, city and salary. The first batch waits for your approval; you can also ask to approve every batch. |
 | **5. 发出这一批，接着抓下一批**<br>用的是你在 BOSS 里设好的那条招呼语，原文发出。确认过第一批之后，后面的批次会自动接着来。 | **5. It sends that batch, then moves on**<br>Sending the exact greeting you set in BOSS, word for word. Once the first batch is approved, the rest continue automatically. |
 
@@ -76,7 +76,7 @@
 
 | 中文 | English |
 |:---|:---|
-| **把默认招呼语改好。**<br>工具发的就是你在 BOSS App 里配的那一条。发出去撤不回来，所以先在 App 里改成你自己想说的话。 | **Fix your default greeting.**<br>It sends exactly the one configured in the BOSS app. A sent greeting cannot be recalled, so change it there first. |
+| **把默认招呼语和在线简历改好。**<br>工具发的就是你在 BOSS / 猎聘 App 里配的那一条招呼语与在线简历。发出去撤不回来，所以先在 App 里改成你自己想说的话。 | **Fix your default greeting & online resume.**<br>It sends the greeting and online resume configured in the BOSS / Liepin app. A sent greeting cannot be recalled, so update them first. |
 | **想清楚不投哪些公司或类型。**<br>外包、代招、你面过的公司，提前说出来，它会直接跳过，省得你事后再手动划掉。 | **Decide what to exclude.**<br>Outsourcing, agency listings, companies you've already interviewed with — say so up front and it skips them for you. |
 
 ## 请作者买块肥皂 / Buy me a bar of soap 🧼

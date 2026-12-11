@@ -43,7 +43,7 @@ GUIDE = """
 第一次使用，先花一分钟把你的求职条件说清楚。
 一句话说完最好，没要求的部分直接说「都可以」。
 
-请告诉我这五件事（有多少说多少，没说的一律不限制）：
+请告诉我这几件事（有多少说多少，没说的一律不限制）：
 
   1. 身份   校招 / 社招 / 实习？哪一届毕业？
   2. 城市   想在哪些城市？不挑就说「都可以」
@@ -51,6 +51,7 @@ GUIDE = """
            可以带上细分方向，比如「AI产品经理」「新媒体运营」「税务会计」
   4. 技术栈 会哪些语言？（决定哪些岗位会被跳过；不限就说「都可以」）
   5. 底线   实习日薪多少以上、正式岗月薪多少以上、不投哪些公司或类型？
+  6. 平台   想在哪些平台投递？（BOSS 直聘 / 猎聘 / 两个都投；也可执行时再选）
 
 三个例子，把「A 城 / B 城 / X 语言」换成你自己的就行：
 
@@ -173,6 +174,18 @@ def parse_text(text):
     if re.search(r'不要猎头|排除猎头|不接受猎头|不要代招', t):
         got['exclude_headhunter'] = True
 
+    # ── 投递平台（未提及时留空，执行 run.py 时再由用户选择）
+    plats = []
+    if re.search(r'两个平台|全平台|都投|boss.{0,4}猎聘|猎聘.{0,4}boss', t_clean, re.I):
+        plats = list(env.PLATFORMS)
+    else:
+        if re.search(r'boss|zhipin|直聘', t_clean, re.I):
+            plats.append('boss')
+        if re.search(r'猎聘|liepin', t_clean, re.I):
+            plats.append('liepin')
+    if plats:
+        got['platforms'] = plats
+
     got['raw_text'] = t
     return got, unknown
 
@@ -198,6 +211,8 @@ def show(profile):
         ('排除公司', '、'.join(profile.get('exclude_companies') or []) or '无'),
         ('排除关键词', '、'.join(profile.get('exclude_keywords') or []) or '无'),
         ('排除猎头', '是' if profile.get('exclude_headhunter') else '否'),
+        ('投递平台', ' + '.join(env.platform_label(p) for p in (profile.get('platforms') or []))
+                     or '执行时选择（BOSS 直聘 / 猎聘）'),
     ]
     for k, v in rows:
         print('  %-8s %s' % (k, v), flush=True)
@@ -271,6 +286,8 @@ def main():
         k, v = k.strip(), v.strip()
         if k == 'cities' and ANY_HINT.fullmatch(v):
             profile[k] = list(env.CITY_FALLBACK)
+        elif k == 'platforms':
+            profile[k] = env.parse_platforms(v)
         elif k in ('cities', 'directions', 'languages', 'job_types',
                    'exclude_companies', 'exclude_keywords',
                    'degree_allow', 'search_keywords'):

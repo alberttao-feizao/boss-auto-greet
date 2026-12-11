@@ -56,6 +56,7 @@ def build_argv(cfg, companies, keywords, cities, count, detail, degrees=None, ex
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--platform', default='boss', help='抓岗平台：boss / liepin（默认 boss）')
     ap.add_argument('--companies', help='逗号分隔，覆盖配置')
     ap.add_argument('--keywords', help='逗号分隔，覆盖配置')
     ap.add_argument('--cities', help='逗号分隔，覆盖配置')
@@ -124,7 +125,14 @@ def main():
     argv, mode = built
     argv += ['--manifest', env.LAST_CRAWL_PATH]
 
+    plats = env.parse_platforms(args.platform)
+    if len(plats) != 1:
+        print('[ERROR] crawl.py 每次只抓单个平台（可选 boss 或 liepin），收到: %s' % args.platform, flush=True)
+        return 2
+    platform = plats[0]
+
     env.hr('开始抓岗位')
+    print('平台  : %s' % env.platform_label(platform), flush=True)
     print('模式  : %s' % ('公司定向' if mode == 'company' else '关键词搜索'), flush=True)
     print('目标  : %s' % ','.join(companies or keywords), flush=True)
     print('城市  : %s' % ','.join(cities), flush=True)
@@ -134,6 +142,23 @@ def main():
     if extra:
         print('附加  : %s%s' % (' '.join('%s=%s' % (k, '/'.join(v)) for k, v in extra.items()), auto_note), flush=True)
     print('预计  : 约 %d 分钟' % max(2, len(cities) * len(companies or keywords) // 3), flush=True)
+
+    if platform == 'liepin':
+        from liepin_crawler import crawl_cli as liepin_crawl_cli
+        terms = companies if mode == 'company' else keywords
+        code = liepin_crawl_cli(
+            mode=mode,
+            terms=terms,
+            cities=cities,
+            count_limit=count,
+            with_detail=detail,
+            degrees=degrees,
+            extra=extra,
+            exclude_headhunter=bool(profile.get('exclude_headhunter')),
+            manifest=env.LAST_CRAWL_PATH,
+        )
+        print('[DONE] 抓取结束，退出码 %s' % code, flush=True)
+        return code
 
     sys.argv = argv
     from boss_crawler import main as crawl_main

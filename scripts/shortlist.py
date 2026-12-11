@@ -40,17 +40,36 @@ CAND_PATH = env.CAND_PATH
 
 
 def salary_low(text):
-    """取薪资区间下限：'20-40K·15薪'→20000，'350-450元/天'→350，'面议'→0。"""
+    """取薪资区间下限（元/月或元/天）：'20-40K·15薪'→20000，'24-36万'→20000，'350-450元/天'→350，'面议'→0。"""
     s = text or ''
     m = re.search(r'(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*[kK]', s) or \
         re.search(r'(\d+(?:\.\d+)?)\s*[kK]', s)
     if m:
         return float(m.group(1)) * 1000
+    m = re.search(r'(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*[万wW]', s) or \
+        re.search(r'(\d+(?:\.\d+)?)\s*[万wW]', s)
+    if m:
+        return float(m.group(1)) * 10000 / 12
     m = re.search(r'(\d+)\s*-\s*(\d+)\s*元', s)
     if m:
         return float(m.group(1))
     m = re.search(r'(\d+)\s*元', s)
     return float(m.group(1)) if m else 0
+
+
+def normalize_degree(deg):
+    """统一不同平台的学历写法，如「统招本科」「本科及以上」→「本科」。"""
+    s = (deg or '').strip()
+    if not s:
+        return '学历不限'
+    if '统招本科' in s:
+        return '本科'
+    for std in ('博士', '硕士', '本科', '大专', '中专/中技', '高中', '初中及以下', '学历不限'):
+        if std in s:
+            return std
+    if '中专' in s:
+        return '中专/中技'
+    return s
 
 
 def load_rows():
@@ -68,6 +87,8 @@ def load_rows():
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--platform', choices=['all', 'boss', 'liepin'], default='all',
+                    help='只筛选指定平台：all / boss / liepin（默认 all）')
     ap.add_argument('--limit', type=int, help='只输出前 N 条')
     ap.add_argument('--all', action='store_true', help='连同历史抓取的数据一起筛')
     args = ap.parse_args()
@@ -122,6 +143,9 @@ def main():
 
         if not title or not url:
             continue
+        plat = env.infer_platform(url)
+        if args.platform != 'all' and plat != args.platform:
+            continue
         if cities and city not in cities:
             continue
         if not env.title_matches(specs, title):
@@ -130,7 +154,7 @@ def main():
         if exc and (exc.search(title) or exc.search(company)):
             continue
         # 学历门槛：只留白名单内的要求（空学历按「学历不限」处理）
-        deg = (r.get('学历') or '').strip() or '学历不限'
+        deg = normalize_degree(r.get('学历'))
         if degree_allow and deg not in degree_allow:
             continue
         if no_phd and re.search(r'博士|硕博', title):
@@ -140,8 +164,8 @@ def main():
         if profile.get('exclude_headhunter') and (r.get('代招') or '').strip() == '是':
             continue
 
-        is_intern = ('实习' in title) or ('元/天' in sal)
-        is_campus = (exp == '在校/应届')
+        is_intern = ('实习' in title) or ('元/天' in sal) or ('实习' in exp)
+        is_campus = (exp == '在校/应届') or ('应届' in exp) or ('在校' in exp)
 
         if is_intern:
             kind = 'intern'
@@ -165,6 +189,7 @@ def main():
         seen.add(url)
 
         out.append({
+            'platform': plat,
             'company': company, 'title': title, 'city': city,
             'salary': sal, 'exp': exp,
             'kind': {'campus': '校招', 'intern': '实习', 'social': '社招'}[kind],
@@ -198,9 +223,10 @@ def main():
         return 0
 
     for i, j in enumerate(out, 1):
-        print('%2d [%s] %-12s %-5s %-38s %s'
-              % (i, j['kind'], (j['company'] or '')[:12], (j['city'] or '')[:4],
-                 j['title'][:36], (j['salary'] or '')[:11]), flush=True)
+        ptag = env.platform_short(j.get('platform', 'boss'))
+        print('%2d [%s·%s] %-12s %-5s %-36s %s'
+              % (i, ptag, j['kind'], (j['company'] or '')[:12], (j['city'] or '')[:4],
+                 j['title'][:34], (j['salary'] or '')[:11]), flush=True)
     print('', flush=True)
     print('已写入 %s' % CAND_PATH, flush=True)
     return 0
